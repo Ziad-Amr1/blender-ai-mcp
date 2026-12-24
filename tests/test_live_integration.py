@@ -112,6 +112,7 @@ def test_live_bridge_connection_status(live_blender_bridge):
     """Test 1: Live socket connection handshake and Blender version."""
     status = live_blender_bridge.get_status()
     assert status.get("status") == "connected"
+    assert status.get("python_exec_enabled") is True
     assert status.get("blender_version") == "5.3.0"
     assert "active_object" in status
     assert status.get("executed_on_thread") == "MainThread"
@@ -264,6 +265,7 @@ while globals().get('SERVER_RUNNING', True):
         # Verify status works and executed on main thread
         st = client.get_status()
         assert st.get("status") == "connected"
+        assert st.get("python_exec_enabled") is False
         assert st.get("executed_on_thread") == "MainThread"
         assert st.get("is_main_thread") is True
 

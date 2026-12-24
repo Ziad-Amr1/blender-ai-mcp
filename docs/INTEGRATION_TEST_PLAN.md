@@ -80,3 +80,20 @@
 - Material / naming preservation:
 - Temporary-file cleanup:
 - Pass / fail + evidence links:
+
+
+## Gate E — Cross-engine capability routing
+
+| Case | Runtime evidence | Expected route |
+|---|---|---|
+| Sculta CLI + connected Blender + Python execution enabled | Both providers report ready | Geometry recommends Sculta → Blender |
+| Sculta absent + Blender mutation ready | Sculta unavailable, Blender ready | Geometry falls back to Blender procedural tools |
+| Blender connected but Python execution disabled | Read-only bridge status | Mutating geometry asks for explicit local setup; read-only QA remains available |
+| Revit provider not federated | No Revit MCP client in this server | BIM task is handed off; never reported as executed |
+| DIALux provider not federated | No DIALux MCP client in this server | Lighting task is handed off; native calculation remains a manual/version-specific step |
+| Native DIALux API not verified | Audit evidence only | Capability stays manual handoff, not ready |
+| Architectural planning layer absent | No task reasoner registered | Route is blocked with the missing capability identified |
+
+All route-planning tests must verify `execution_performed=false`: route selection is
+not execution. Provider federation tests are separate and must use disposable
+projects and explicit approval.

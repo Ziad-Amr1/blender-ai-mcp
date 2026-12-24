@@ -7,6 +7,8 @@ verification requirements for the optional Sculta geometry-engine integration.
 
 - [Sculta Integration Decision](SCULTA_INTEGRATION_DECISION.md) — what Sculta is,
   what remains Blender's responsibility, system boundaries, and licensing.
+- [Cross-Project Integration](CROSS_PROJECT_INTEGRATION.md) — patterns reviewed from
+  RevitAI Studio and DIALux AI Studio, plus the actual external-provider boundary.
 - [Roadmap](ROADMAP.md) — phased execution plan and exit gates.
 - [Integration Test Plan](INTEGRATION_TEST_PLAN.md) — repeatable proof-of-concept
   and quality criteria.

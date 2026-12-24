@@ -754,6 +754,10 @@ register_agent_tools(mcp, client)
 from .sculta_tools import register_sculta_tools
 register_sculta_tools(mcp, client)
 
+# Cross-engine capability discovery and read-only task routing.
+from .backend_tools import register_backend_tools
+register_backend_tools(mcp, client)
+
 
 def main():
     """CLI entry point for running the Blender MCP stdio server."""

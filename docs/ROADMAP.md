@@ -2,7 +2,7 @@
 
 **Branch:** feat/blender-ai-agent-platform  
 **Parent PR:** https://github.com/Ziad-Amr1/blender-ai-mcp/pull/1  
-**Status:** Phase 1 adapter implemented in code; CI/runtime verification pending.
+**Status:** Sculta adapter implemented; cross-project routing foundation added; the new commit's CI and native runtime verification are separate gates.
 
 ## Guiding rule
 
@@ -33,10 +33,24 @@ unless a measured gap requires it.
 - [x] Append generated geometry to the live Blender scene.
 - [x] Run the existing read-only Blender validation after import.
 - [x] Add adapter unit tests and MCP registration assertions.
-- [ ] Confirm the 23-tool inventory in CI.
+- [x] Add read-only backend capability discovery and deterministic route planning.
+- [x] Reuse compact workflow checkpoints, canonical action hashing, and tagged lighting provenance contracts.
+- [ ] Confirm the 25-tool inventory and new routing tests in CI.
 - [ ] Confirm the generated GLB imports in an actual local Blender runtime.
 - [ ] Verify meter/mm scaling, Z-up/Y-up conversion, normals, part names,
       materials, and multiple disconnected parts with measured fixtures.
+
+## Phase 1B — Cross-project architecture reuse
+
+**State: foundation implemented; provider federation pending**
+
+- [x] Reuse Revit's canonical capability metadata pattern.
+- [x] Reuse the plan/execute separation as a read-only route planner.
+- [x] Reuse DIALux's execute / ask-user / blocked capability routing.
+- [x] Add compact resumable workflow state and canonical action payload hashing.
+- [x] Add typed requirement levels and evidence provenance contracts.
+- [ ] Connect RevitAI Studio and DIALux AI Studio through explicit MCP client federation.
+- [ ] Add durable expiring approval snapshots and host-native rollback for Blender writes.
 
 ## Phase 2 — Interoperability and geometry QA
 
@@ -67,8 +81,9 @@ unless a measured gap requires it.
 - [ ] Example: parametric solid/CSG → Sculta; existing scene/material/light/render
       work → Blender; algorithmic parametric exploration → Rhino/Grasshopper;
       native rooms/levels/schedules/families → Revit/BIM API.
-- [ ] Add explicit preconditions, execution permissions, timeout budgets,
-      checkpoint/rollback expectations, and approval for destructive actions.
+- [x] Add first-stage runtime preconditions and task-domain route recommendations.
+- [ ] Add durable execution permissions, timeout budgets, host-native checkpoint/rollback,
+      and approval enforcement for every destructive action.
 - [ ] Return evidence, assumptions, warnings, and uncompleted checks with each run.
 
 ## Phase 5 — Evaluation harness and architectural proof of concept

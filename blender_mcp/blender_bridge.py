@@ -250,6 +250,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
                 return {
                     "status": "connected",
+                    "python_exec_enabled": ALLOW_PYTHON_EXEC,
                     "blender_version": bpy.app.version_string,
                     "filepath": bpy.data.filepath or "Untitled.blend",
                     "mode": mode,

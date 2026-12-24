@@ -174,7 +174,7 @@ v                                     v
 
 ## Exposed MCP Tools
 
-The server exposes 23 tools with full MCP `ToolAnnotations` metadata:
+The server exposes 25 tools with full MCP `ToolAnnotations` metadata:
 
 | Tool Name | Type | Annotations | Description |
 | :--- | :--- | :--- | :--- |
@@ -207,6 +207,19 @@ Configure the native Sculta executable with the SCULTA_BIN environment variable 
 The Blender bridge must be running on the local host. Importing the generated GLB uses the existing Blender execution endpoint, so it also requires BLENDER_ALLOW_PYTHON_EXEC=true on that trusted local host. The tool is additive: it does not delete or replace existing Blender objects. It applies a script-size limit, a bounded timeout, no-filesystem evaluation, and strict validation by default.
 
 Sculta remains an optional external process. The projects retain separate source trees and licenses; review Sculta's GPL-3.0-or-later terms before redistributing its executable or creating a combined distribution. See docs/SCULTA_INTEGRATION_DECISION.md and docs/ROADMAP.md.
+
+---
+
+## Cross-Engine Capability Routing
+
+The MCP server now exposes two read-only planning tools:
+
+- **blender_backend_status** reports actual Blender/Sculta runtime readiness and distinguishes external RevitAI Studio, DIALux AI Studio, and Rhino/Grasshopper providers that are not connected to this process.
+- **blender_plan_backend_route** recommends a backend for a declared task domain. It does not execute operations or infer a task domain from arbitrary natural language.
+
+The route registry uses live Blender connection state and the explicit `python_exec_enabled` bridge flag. Geometry prefers Sculta only when the complete Sculta-to-Blender handoff is ready; otherwise it falls back to Blender's own procedural tools when available. Native Revit BIM work and DIALux lighting work remain separate provider workflows until their MCP servers are explicitly federated.
+
+The new contracts also preserve task checkpoints, action payload hashes, typed lighting target levels, and analysis provenance. A hash is not an approval token; the durable approval lifecycle and host-native atomic transactions remain separate implementation work. See `docs/CROSS_PROJECT_INTEGRATION.md`.
 
 ---
 
