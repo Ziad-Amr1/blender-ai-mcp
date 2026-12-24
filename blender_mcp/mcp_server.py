@@ -48,7 +48,7 @@ mcp = FastMCP(
         "6. Staging & Lighting: Call blender_setup_camera_light to position the camera and illuminate the scene. "
         "7. Output & Export: Call blender_render_viewport to capture a rendered image (EEVEE/Cycles) or "
         "   blender_export_model to export standard 3D assets (.obj, .stl, .fbx, .gltf, .ply). "
-        "8. Advanced Automation: Call blender_execute_python for custom bpy/bmesh scripts (requires BLENDER_ALLOW_PYTHON_EXEC=true)."
+        "8. Architectural Agent: Use blender_scene_intelligence, blender_architectural_create, blender_geometry_nodes_array, blender_visual_intelligence, blender_rendering_setup, and blender_validate_scene. 9. Advanced Automation: Call blender_execute_python for custom bpy/bmesh scripts (requires BLENDER_ALLOW_PYTHON_EXEC=true)."
     )
 )
 
@@ -80,7 +80,7 @@ async def blender_get_connection_status() -> Dict[str, Any]:
             "status": "disconnected",
             "message": (
                 "Cannot connect to Blender Live Bridge. To connect, open Blender, load 'blender_bridge.py' "
-                "(or activate the Blender AI Bridge add-on) and run the bridge server on port 9876."
+                "(the companion add-on is guidance-only; it does not run a server) and run the bridge server on port 9876."
             ),
             "bridge_url": client.bridge_url,
             "details": res["error"]
