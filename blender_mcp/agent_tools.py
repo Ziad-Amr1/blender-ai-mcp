@@ -108,8 +108,8 @@ elif kind == "stairs":
     tread_h = h / n
     for i in range(n):
         cube(f"{{obj_name}}_Tread_{{i+1:02d}}",
-             (x+w/2, y+(i+0.5)*tread_depth, z+(i+0.5)*tread_h),
-             (w,tread_depth,h-(i*tread_h)))
+             (x+w/2, y+(i+0.5)*tread_depth, z+(i+1)*tread_h/2),
+             (w,tread_depth,(i+1)*tread_h))
 elif kind == "facade_fins":
     gap = w / n
     for i in range(n):
@@ -144,6 +144,54 @@ mod.use_relative_offset=True
 mod.relative_offset_displace={json.dumps([float(v) for v in offset])}
 result={{"success":True,"object":obj.name,"modifier":mod.name,"count":mod.count,
         "relative_offset":list(mod.relative_offset_displace),"applied":False}}
+'''
+        return execute(code)
+
+    @mcp.tool(
+        name="blender_geometry_nodes_array",
+        description="Create a real Geometry Nodes modifier that instances the object's input geometry along a generated Mesh Line. Non-destructive and editable.",
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    )
+    async def blender_geometry_nodes_array(
+        object_name: Annotated[str, Field(description="Existing mesh object to instance.")],
+        count: Annotated[int, Field(ge=1, le=500, description="Number of points/instances.")]=5,
+        offset: Annotated[List[float], Field(description="Mesh Line offset between instances [x,y,z].")]=[1.0,0.0,0.0],
+    ) -> Dict[str, Any]:
+        if len(offset) != 3:
+            return {"success": False, "error": "offset must contain three values."}
+        code = f'''
+import bpy
+obj=bpy.data.objects.get({json.dumps(object_name)})
+if obj is None or obj.type != "MESH":
+    raise ValueError("A mesh object with the requested name is required")
+group_name=obj.name+"_GeometryNodes"
+ng=bpy.data.node_groups.get(group_name)
+if ng is None:
+    ng=bpy.data.node_groups.new(group_name,"GeometryNodeTree")
+    ng.interface.new_socket(name="Geometry",in_out="INPUT",socket_type="NodeSocketGeometry")
+    ng.interface.new_socket(name="Geometry",in_out="OUTPUT",socket_type="NodeSocketGeometry")
+    nodes=ng.nodes; links=ng.links
+    group_in=nodes.new("NodeGroupInput")
+    group_out=nodes.new("NodeGroupOutput")
+    line=nodes.new("GeometryNodeMeshLine")
+    line.mode="OFFSET"
+    line.inputs["Count"].default_value={int(count)}
+    line.inputs["Start Location"].default_value=(0.0,0.0,0.0)
+    line.inputs["Offset"].default_value={json.dumps([float(v) for v in offset])}
+    inst=nodes.new("GeometryNodeInstanceOnPoints")
+    links.new(line.outputs["Mesh"],inst.inputs["Points"])
+    links.new(group_in.outputs["Geometry"],inst.inputs["Instance"])
+    links.new(inst.outputs["Instances"],group_out.inputs["Geometry"])
+else:
+    line=next((n for n in ng.nodes if n.bl_idname=="GeometryNodeMeshLine"),None)
+    if line is None: raise RuntimeError("Existing node group has no Mesh Line node")
+    line.inputs["Count"].default_value={int(count)}
+    line.inputs["Offset"].default_value={json.dumps([float(v) for v in offset])}
+mod=next((m for m in obj.modifiers if m.type=="NODES" and m.node_group==ng),None)
+if mod is None: mod=obj.modifiers.new("AI_GeometryNodes_Array","NODES")
+mod.node_group=ng
+result={"success":True,"object":obj.name,"modifier":mod.name,"node_group":ng.name,
+        "count":{int(count)},"offset":{json.dumps([float(v) for v in offset])},"non_destructive":True}
 '''
         return execute(code)
 
