@@ -746,6 +746,11 @@ async def blender_export_model(
     return client.export_model(output_filepath, format_type=format_type, selected_only=selected_only)
 
 
+# Register the six architectural intelligence layers after the core MCP tools.
+from .agent_tools import register_agent_tools
+register_agent_tools(mcp, client)
+
+
 def main():
     """CLI entry point for running the Blender MCP stdio server."""
     mcp.run()
