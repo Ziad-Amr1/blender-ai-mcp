@@ -200,3 +200,33 @@ The server exposes 14 tools with full MCP `ToolAnnotations` metadata:
 
 ## License
 Open source under the MIT License.
+
+
+---
+
+## Architectural AI Agent Layers (feature branch)
+
+The MCP server now registers six architectural-agent capability groups:
+
+| Layer | MCP entry points | Current scope |
+|---|---|---|
+| Scene Intelligence | `blender_scene_intelligence` | Collections, parent hierarchy, world bounds, dimensions, modifiers, materials and mesh statistics |
+| Architectural Modeling | `blender_architectural_create` | Parametric block-out elements: walls, floors, columns, stair flights, facade fins and furniture blocks |
+| Procedural Design | `blender_procedural_array`, `blender_geometry_nodes_array` | Non-destructive Array modifier and Geometry Nodes Mesh Line instancing |
+| Visual Intelligence | `blender_visual_intelligence` | Camera, lights, render settings and missing-material readiness checks |
+| Rendering Intelligence | `blender_rendering_setup` | Starter architectural camera and three-point area-light rig |
+| Validation & QA | `blender_validate_scene` | Read-only non-manifold, zero-area-face, material, scale, camera and lighting checks |
+
+These are initial functional tools, not a claim of a complete autonomous architectural designer. The modeling tool creates clean block-out geometry; it does not replace a detailed BIM authoring workflow. Visual Intelligence currently evaluates scene metadata and does not semantically interpret rendered pixels. Validation reports issues but does not silently repair or overwrite geometry.
+
+### Security and bridge entry points
+
+- `blender_mcp/blender_bridge.py` is the maintained bridge implementation.
+- The root-level `blender_bridge.py` is now a compatibility entry point to that implementation; the duplicate legacy server has been removed.
+- The root-level `blender_client.py` re-exports the maintained package client.
+- The old embedded HTTP server in the companion add-on was unauthenticated and allowed arbitrary Python execution. It has been disabled. The add-on now provides setup guidance only.
+- Arbitrary Python execution remains disabled by default. Because the current client routes modeling operations through the execution endpoint, modeling/mutation tools require explicit opt-in with `BLENDER_ALLOW_PYTHON_EXEC=true` on a trusted local Blender host. Do not expose this endpoint to untrusted networks. For remote use, deploy an authenticated encrypted tunnel/proxy as described in the security section above.
+
+### Verification status
+
+The MCP registration test has been updated for the expanded tool set. Unit and live Blender integration tests must still be run in a Python environment with the declared dependencies and a supported Blender installation. A successful GitHub write is not evidence that Blender runtime execution passed.
