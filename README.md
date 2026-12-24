@@ -46,7 +46,7 @@ An AI Model Context Protocol (MCP) server and bidirectional live bridge for **Bl
 - **Lighting & Camera Setup**: Create and position cameras aimed at 3D targets, configure focal lengths, and set up scene illumination.
 - **PBR Material Creation**: Generate and configure Principled BSDF materials with base color, metallic, roughness, and transmission.
 - **Viewport Rendering**: Capture high-resolution viewport or Cycles/Eevee render frames and return image file paths directly to the AI model.
-- **Two Integration Modes**: Run as a simple script inside Blender's Text Editor or install as a permanent Blender Add-on with a dedicated Sidebar (N-panel) UI.
+- **Maintained Integration Mode**: Run the hardened package bridge from Blender's Text Editor. The companion add-on is guidance-only and does not expose an HTTP server.
 
 ---
 
@@ -67,11 +67,8 @@ pip install -e .
 3. Open `blender_bridge.py` and click **Run Script** (Alt+P).
 4. The bridge starts listening on `http://127.0.0.1:9876`.
 
-#### Option B: Install as Blender Add-on
-1. In Blender, navigate to **Edit > Preferences > Add-ons > Install...**
-2. Select `blender_addon.py`.
-3. Enable the checkbox for **3D View: Blender AI Bridge**.
-4. In the 3D Viewport, press **N** to open the sidebar, select the **AI Bridge** tab, and click **Start Bridge Server**.
+#### Companion Add-on (guidance only)
+The add-on can be installed to display secure setup instructions in the 3D Viewport sidebar. It intentionally does not start a server. The previous embedded server was unauthenticated and allowed arbitrary Python execution.
 
 ---
 
@@ -177,7 +174,7 @@ v                                     v
 
 ## Exposed MCP Tools
 
-The server exposes 14 tools with full MCP `ToolAnnotations` metadata:
+The server exposes 21 tools with full MCP `ToolAnnotations` metadata:
 
 | Tool Name | Type | Annotations | Description |
 | :--- | :--- | :--- | :--- |
