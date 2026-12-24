@@ -40,6 +40,12 @@ def test_workflow_rejects_path_traversal_and_invalid_status(tmp_path):
         store.update(record["task_id"], status="approved")
 
 
+def test_empty_plan_steps_are_supported(tmp_path):
+    store = WorkflowStore(tmp_path)
+    record = store.create({}, {"steps": []})
+    assert record["next_action"] is None
+
+
 def test_history_is_bounded(tmp_path):
     store = WorkflowStore(tmp_path, max_history=3)
     record = store.create({}, {"steps": []})

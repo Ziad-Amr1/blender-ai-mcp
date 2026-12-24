@@ -51,7 +51,7 @@ class WorkflowStore:
             "decisions": [],
             "constraints": [],
             "blockers": [],
-            "next_action": plan.get("steps", [{}])[0].get("step_id"),
+            "next_action": ((plan.get("steps") or [{}])[0] or {}).get("step_id"),
             "history": [{"at": now, "event": "created", "summary": "Architectural task plan created."}],
         }
         self._write(task_id, record)

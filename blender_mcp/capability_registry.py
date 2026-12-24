@@ -208,10 +208,14 @@ def build_capabilities(
             capability_id="agent.architectural_planning",
             domain=TaskDomain.ARCHITECTURAL_PLANNING,
             executor="Blender AI Agent",
-            title="Interpret a brief and produce evaluated architectural alternatives",
-            status="not_implemented",
+            title="Validate a structured brief and create a staged architectural workflow",
+            status="ready",
             mutability="planning",
-            limitations=("The full brief-to-alternatives reasoning layer is not implemented yet.",),
+            tools=("blender_plan_architectural_task", "blender_get_workflow_checkpoint", "blender_update_workflow_checkpoint"),
+            limitations=(
+                "The planner validates structured requirements and creates a task sequence; it does not independently design or rank architectural alternatives.",
+                "Natural-language interpretation is performed by the host AI agent before the structured brief is submitted.",
+            ),
         ),
     ]
 
