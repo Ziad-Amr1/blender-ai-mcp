@@ -15,6 +15,20 @@ def test_project_target_and_advisory_remain_distinct():
     assert advice.level == "advisory"
 
 
+def test_general_architectural_metrics_are_supported():
+    corridor = RequirementTarget("corridor_width", 1.8, "m", "normative", "Project code schedule")
+    stair = RequirementTarget("stair_riser_height", 0.16, "m", "project-target")
+    assert corridor.metric == "corridor_width"
+    assert stair.metric == "stair_riser_height"
+
+
+def test_empty_metric_or_unit_is_rejected():
+    with pytest.raises(ValueError, match="metric"):
+        RequirementTarget("", 1, "m", "advisory")
+    with pytest.raises(ValueError, match="unit"):
+        RequirementTarget("corridor_width", 1, "", "advisory")
+
+
 def test_evidence_keeps_external_provenance_and_limits():
     evidence = AnalysisEvidence(
         engine="external-ies-point-by-point-v1",
@@ -26,3 +40,4 @@ def test_evidence_keeps_external_provenance_and_limits():
     result = evidence.to_dict()
     assert result["native_result"] is False
     assert result["provenance"] == "external-photometric-calculation"
+    assert result["limitations"] == ["No interreflection or daylight."]

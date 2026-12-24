@@ -1,8 +1,8 @@
-"""Cross-backend requirement and evidence contracts.
+"""General architectural requirement and analysis evidence contracts.
 
-Lighting targets are tagged so normative requirements, project targets and
-advisory preferences cannot be silently conflated. Evidence carries provenance
-so external estimates are never presented as native application results.
+Requirement levels keep normative standards, project-defined targets, and
+non-binding advice distinct. Evidence records where a result came from and
+what it does not prove.
 """
 from __future__ import annotations
 
@@ -12,14 +12,6 @@ from typing import Literal
 
 
 RequirementLevel = Literal["normative", "project-target", "advisory"]
-LIGHTING_METRICS = frozenset({
-    "illuminance_avg",
-    "uniformity_u0",
-    "ugr",
-    "lpd_w_m2",
-    "color_temperature_k",
-    "color_rendering_index",
-})
 
 
 @dataclass(frozen=True)
@@ -31,14 +23,16 @@ class RequirementTarget:
     reference: str | None = None
 
     def __post_init__(self) -> None:
-        if self.metric not in LIGHTING_METRICS:
-            raise ValueError(f"unsupported lighting metric: {self.metric!r}")
+        if not isinstance(self.metric, str) or not self.metric.strip():
+            raise ValueError("requirement metric is required")
         if not math.isfinite(float(self.value)):
             raise ValueError("requirement value must be finite")
-        if not self.unit.strip():
+        if not isinstance(self.unit, str) or not self.unit.strip():
             raise ValueError("requirement unit is required")
         if self.level not in {"normative", "project-target", "advisory"}:
             raise ValueError("level must be normative, project-target, or advisory")
+        if self.reference is not None and not isinstance(self.reference, str):
+            raise ValueError("requirement reference must be a string")
         if self.level == "normative" and not (self.reference or "").strip():
             raise ValueError("normative requirements require a reference")
 
@@ -51,6 +45,17 @@ class AnalysisEvidence:
     native_result: bool
     warnings: tuple[str, ...] = ()
     limitations: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        for label, value in (
+            ("engine", self.engine),
+            ("provenance", self.provenance),
+            ("result_kind", self.result_kind),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"evidence {label} is required")
+        if not isinstance(self.native_result, bool):
+            raise ValueError("native_result must be a boolean")
 
     def to_dict(self) -> dict:
         return {
