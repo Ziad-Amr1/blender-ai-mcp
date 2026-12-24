@@ -65,7 +65,7 @@ def test_native_dialux_calculation_is_not_reported_as_ready():
     caps = _caps({"status": "connected", "python_exec_enabled": True})
     native = next(item for item in caps if item.capability_id == "dialux.native_calculation")
     assert native.status == "manual_handoff"
-    assert any("not established" in item for item in native.limitations)
+    assert any("supported public automation API" in item for item in native.limitations)
 
 
 def test_architectural_reasoning_is_not_claimed_as_implemented():
