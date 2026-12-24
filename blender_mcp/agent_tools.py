@@ -1,9 +1,10 @@
-"""Six-layer architectural intelligence tools for Blender AI MCP.
+"""Architectural intelligence and parametric modeling tools for Blender AI MCP.
 
 These tools run through the maintained BlenderClient. Scene mutations still
 require explicit BLENDER_ALLOW_PYTHON_EXEC=true on the trusted Blender host.
 """
 import json
+import math
 from typing import Annotated, Any, Dict, List
 from pydantic import Field
 from mcp.types import ToolAnnotations
@@ -39,21 +40,29 @@ def register_agent_tools(mcp, client):
         }
     @mcp.tool(
         name="blender_architectural_create",
-        description="Create a parametric architectural element: wall, floor, column, stair flight, facade fins, or furniture block. Dimensions and location are meters.",
+        description="Create parametric architectural geometry: wall, floor, column, beam, roof slab, ramp, stairs, facade fins, window/door frame assemblies, railing, or furniture. Dimensions and location are meters. Window/door assemblies are separate frame/glazing meshes; they do not cut openings in a host wall. Supply space_id and level metadata when the element belongs to a programmed space.",
         annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
     )
     async def blender_architectural_create(
-        element: Annotated[str, Field(description="One of: wall, floor, column, stairs, facade_fins, furniture.")],
+        element: Annotated[str, Field(description="One of: wall, floor, column, beam, roof, ramp, stairs, facade_fins, window_assembly, door_assembly, railing, furniture.")],
         name: Annotated[str, Field(description="Unique object name.")],
         dimensions: Annotated[List[float], Field(description="Three positive dimensions [width, depth, height] in meters.")],
         location: Annotated[List[float], Field(description="World-space origin [x, y, z] in meters.")]=[0.0, 0.0, 0.0],
         thickness: Annotated[float, Field(description="Wall/slab thickness or fin depth in meters.", gt=0.01, le=2.0)]=0.2,
-        count: Annotated[int, Field(description="Number of repeated fins or stair treads.", ge=1, le=200)]=12,
+        count: Annotated[int, Field(description="Number of repeated fins, stair treads, or railing balusters.", ge=1, le=200)]=12,
+        space_id: Annotated[str, Field(description="Optional program space ID for architectural QA tagging.")]="",
+        level: Annotated[str, Field(description="Building level/storey tag.")]="Ground",
+        role: Annotated[str, Field(description="Optional semantic role; defaults to the element type or space_floor for floor elements.")]="",
     ) -> Dict[str, Any]:
-        if element not in {"wall", "floor", "column", "stairs", "facade_fins", "furniture"}:
+        if element not in {"wall", "floor", "column", "beam", "roof", "ramp", "stairs", "facade_fins", "window_assembly", "door_assembly", "railing", "furniture"}:
             return {"success": False, "error": "Unsupported element type."}
-        if len(dimensions) != 3 or len(location) != 3 or any(float(v) <= 0 for v in dimensions):
-            return {"success": False, "error": "dimensions must contain three positive values and location must contain three values."}
+        if (
+            len(dimensions) != 3
+            or len(location) != 3
+            or any(not math.isfinite(float(v)) or float(v) <= 0 for v in dimensions)
+            or any(not math.isfinite(float(v)) for v in location)
+        ):
+            return {"success": False, "error": "dimensions must contain three positive finite values and location must contain three finite values."}
         d = [float(v) for v in dimensions]
         loc = [float(v) for v in location]
         code = f'''
@@ -91,14 +100,58 @@ elif kind == "stairs":
         cube(f"{{obj_name}}_Tread_{{i+1:02d}}",
              (x+w/2, y+(i+0.5)*tread_depth, z+(i+1)*tread_h/2),
              (w,tread_depth,(i+1)*tread_h))
+elif kind in {"beam", "roof"}:
+    size = (w, dep, th if kind == "roof" else h)
+    height = th if kind == "roof" else h
+    cube(obj_name, (x+w/2, y+dep/2, z+height/2), size)
+elif kind == "ramp":
+    verts = [
+        (x, y, z), (x, y+dep, z), (x, y+dep, z+h),
+        (x+w, y, z), (x+w, y+dep, z), (x+w, y+dep, z+h),
+    ]
+    faces = [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5), (0, 2, 1), (3, 4, 5)]
+    mesh = bpy.data.meshes.new(obj_name + "_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    ob = bpy.data.objects.new(obj_name, mesh)
+    bpy.context.collection.objects.link(ob)
+    created.append(ob)
 elif kind == "facade_fins":
     gap = w / n
     for i in range(n):
         cube(f"{{obj_name}}_Fin_{{i+1:02d}}",
              (x+(i+0.5)*gap,y+th/2,z+h/2),
              (th,th,h))
+elif kind in {"window_assembly", "door_assembly"}:
+    frame = min(th, w/4, h/4)
+    panel_depth = max(min(th*0.1, 0.04), 0.01)
+    cube(f"{{obj_name}}_Jamb_L", (x+frame/2,y+dep/2,z+h/2), (frame,dep,h))
+    cube(f"{{obj_name}}_Jamb_R", (x+w-frame/2,y+dep/2,z+h/2), (frame,dep,h))
+    cube(f"{{obj_name}}_Head", (x+w/2,y+dep/2,z+h-frame/2), (w-2*frame,dep,frame))
+    if kind == "window_assembly":
+        cube(f"{{obj_name}}_Sill", (x+w/2,y+dep/2,z+frame/2), (w-2*frame,dep,frame))
+        cube(f"{{obj_name}}_Glazing", (x+w/2,y+dep/2,z+h/2), (w-2*frame,panel_depth,h-2*frame))
+    else:
+        cube(f"{{obj_name}}_DoorLeaf", (x+w/2,y+dep/2,z+h/2), (w-2*frame,panel_depth,h-frame))
+elif kind == "railing":
+    gap = w / max(n-1, 1)
+    for i in range(n):
+        cube(f"{{obj_name}}_Baluster_{{i+1:02d}}",
+             (x+i*gap,y+dep/2,z+h/2), (th,th,h))
+    cube(f"{{obj_name}}_TopRail", (x+w/2,y+dep/2,z+h+th/2), (w,th,th))
+else:
+    raise ValueError("Unsupported architectural element.")
+semantic_role = {json.dumps(role)}
+semantic_role = semantic_role or ("space_floor" if kind == "floor" else kind)
+for ob in created:
+    ob["ai_element_type"] = kind
+    ob["ai_role"] = semantic_role
+    ob["ai_level"] = {json.dumps(level)}
+    if {json.dumps(space_id)}:
+        ob["ai_space_id"] = {json.dumps(space_id)}
 result = {{"success": True, "element": kind, "created": [o.name for o in created],
-          "count": len(created), "units": "meters"}}
+          "count": len(created), "units": "meters",
+          "metadata": {{"space_id": {json.dumps(space_id)} or None, "level": {json.dumps(level)}, "role": semantic_role}}}}
 '''
         return execute(code)
 

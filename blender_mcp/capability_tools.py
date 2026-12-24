@@ -19,6 +19,7 @@ TaskDomainName = Literal[
     "rendering",
     "visual_qa",
     "architectural_planning",
+    "architectural_qa",
 ]
 
 

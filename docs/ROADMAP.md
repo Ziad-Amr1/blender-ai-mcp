@@ -23,7 +23,11 @@ Keep the agent's understanding, task planning, scene operations, validation, and
 - [x] Add visual readiness checks and rendering setup.
 - [x] Add a local capability registry and deterministic task-domain planner.
 - [x] Keep optional Sculta discovery and GLB handoff as a separate geometry option.
-- [ ] Verify all capability tools in a supported local Blender runtime.
+- [x] Add a normalized architectural brief schema and requirement completeness checks.
+- [x] Tag generated architectural geometry with space, level, and semantic-role metadata.
+- [x] Add evidence-based architectural QA for tagged space presence, tagged floor areas, circulation widths, and adjacency proxies.
+- [x] Add a staged brief-to-Blender plan and persisted workflow checkpoints.
+- [ ] Verify local Blender/Sculta runtime behavior (not part of the requested CI-only scope).
 
 ## Phase 2 — Geometry and scene QA
 
@@ -38,10 +42,10 @@ Keep the agent's understanding, task planning, scene operations, validation, and
 
 ## Phase 3 — Architectural intelligence
 
-- [ ] Define a normalized architectural task schema: project, site, program,
+- [x] Define a normalized architectural task schema: project, site, program,
       spaces, occupants, adjacency, circulation, constraints, levels, and units.
-- [ ] Add requirement completeness checks before geometry generation.
-- [ ] Add semantic object IDs and metadata to generated scene elements.
+- [x] Add requirement completeness checks before geometry generation.
+- [x] Add semantic object IDs and metadata to generated scene elements.
 - [ ] Separate architectural rule checks from geometry-kernel checks.
 - [ ] Generate multiple design alternatives and compare explicit criteria.
 - [ ] Ground standards-based dimensions in traceable sources; never treat a
@@ -53,10 +57,11 @@ Keep the agent's understanding, task planning, scene operations, validation, and
 - [x] Keep task decisions, constraints, blockers, and next action serializable.
 - [x] Distinguish normative requirements, project targets, and advisory values.
 - [x] Record analysis engine, provenance, result kind, warnings, and limitations.
-- [ ] Connect the planner to natural-language intent classification.
-- [ ] Persist workflow checkpoints when a durable store is justified.
+- [x] Define an agent-facing structured brief and staged planning contract for natural-language requests.
+- [x] Persist workflow checkpoints as bounded atomic JSON records.
 - [ ] Add multi-step recovery and Blender-specific undo/rollback behavior.
-- [ ] Return assumptions, warnings, evidence, and incomplete checks with each run.
+- [x] Return assumptions, warnings, evidence, and incomplete checks in the plan and QA contracts.
+- [ ] Add Blender-specific rollback for multi-step edit sequences.
 
 ## Phase 5 — Evaluation and productization
 
@@ -64,6 +69,7 @@ Keep the agent's understanding, task planning, scene operations, validation, and
 - [ ] Verify meter/mm scaling, axis conversion, normals, part names, and materials.
 - [ ] Add CI coverage for supported Python versions and operating systems.
 - [ ] Maintain a runtime compatibility matrix for tested Blender versions.
+- [ ] Add automated pixel-semantic render inspection when the MCP host can supply image content to the model.
 - [ ] Complete security, license/distribution, recovery, and logging reviews.
 
 ## Definition of done
@@ -87,3 +93,4 @@ A natural-language architectural request is not complete merely because a mesh e
 - Claiming autonomous BIM authoring or architectural code compliance.
 - Enabling arbitrary remote Python execution.
 - Adding a separate approval workflow on top of the user's task instruction.
+- Claiming that center-distance or metadata-based checks certify architectural quality.

@@ -294,14 +294,36 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
             def get_inspect_data():
                 objs = []
+                from mathutils import Vector
                 for o in bpy.data.objects:
+                    world_corners = [o.matrix_world @ Vector(corner) for corner in o.bound_box] if o.bound_box else []
+                    world_bounds = None
+                    if world_corners:
+                        world_bounds = {
+                            "min": [round(min(point[i] for point in world_corners), 4) for i in range(3)],
+                            "max": [round(max(point[i] for point in world_corners), 4) for i in range(3)],
+                        }
+                    custom_properties = {}
+                    for key in o.keys():
+                        if not str(key).startswith("ai_"):
+                            continue
+                        value = o.get(key)
+                        if isinstance(value, (str, int, float, bool)):
+                            custom_properties[str(key)] = value
+                        elif isinstance(value, (list, tuple)):
+                            custom_properties[str(key)] = list(value)
                     objs.append({
                         "name": o.name,
                         "type": o.type,
                         "location": [round(v, 4) for v in o.location],
+                        "dimensions": [round(v, 4) for v in o.dimensions],
+                        "world_bounds": world_bounds,
                         "scale": [round(v, 4) for v in o.scale],
                         "rotation_euler": [round(v, 4) for v in o.rotation_euler],
                         "visible": o.visible_get(),
+                        "parent": o.parent.name if o.parent else None,
+                        "collections": [collection.name for collection in o.users_collection],
+                        "custom_properties": custom_properties,
                         "modifiers": [m.name + ' (' + m.type + ')' for m in o.modifiers],
                         "vertex_count": len(o.data.vertices) if o.type == 'MESH' and o.data else 0,
                         "polygon_count": len(o.data.polygons) if o.type == 'MESH' and o.data else 0,

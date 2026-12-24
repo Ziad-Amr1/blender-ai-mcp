@@ -50,11 +50,18 @@ def test_read_only_qa_is_available_without_python_execution():
     assert result["capability"] == "blender.visual_qa"
 
 
-def test_architectural_planning_gap_is_reported_honestly():
+def test_architectural_planning_routes_to_structured_brief_tool():
     caps = _caps({"status": "connected", "python_exec_enabled": True})
-    result = plan_task("architectural_planning", "Design a community center", caps)
-    assert result["route"] == "not_implemented"
-    assert result["capability_status"] == "not_implemented"
+    result = plan_task("architectural_planning", "Plan a community center", caps)
+    assert result["route"] == "ready"
+    assert "blender_plan_architectural_task" in result["suggested_tools"]
+
+
+def test_architectural_qa_is_registered_as_a_local_capability():
+    caps = _caps({"status": "connected", "python_exec_enabled": True})
+    result = plan_task("architectural_qa", "Validate tagged spaces", caps)
+    assert result["route"] == "ready"
+    assert "blender_validate_architecture" in result["suggested_tools"]
 
 
 def test_unknown_domain_is_blocked_without_execution():

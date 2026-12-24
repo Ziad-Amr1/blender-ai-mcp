@@ -45,3 +45,32 @@
 - The existing Blender host security setting for arbitrary Python execution remains independent of task intent.
 - The local task planner is deterministic and accepts an explicit task domain; natural-language intent classification is future work.
 - No full architectural reasoning/alternatives engine is claimed yet.
+
+
+## 2026-12-24 — Structured architectural agent and workflow
+
+### Added
+
+- Normalized brief schema for projects, sites, users, spaces, adjacency,
+  circulation, constraints, and design intent.
+- Deterministic staged architectural task plan with completeness checks.
+- Persistent workflow checkpoints and progress/history tools.
+- Scene inspection now exposes world dimensions, bounds, collections, and
+  filtered `ai_*` semantic properties.
+- Architectural geometry supports beams, roof slabs, ramp wedges,
+  window/door assemblies, railings, and `space_id` / level / role metadata.
+- Read-only architectural QA for tagged spaces, floor areas, circulation
+  widths, and adjacency center-distance proxies.
+- Unit tests for schema validation, planner steps, QA evidence, and workflow
+  persistence.
+
+### Boundaries
+
+- The host AI agent interprets natural language and fills the structured brief;
+  the MCP planner does not pretend to be an LLM.
+- QA reports only checks supported by object metadata and marks missing
+  evidence as not evaluable.
+- Adjacency center-distance is a proxy, not proof of functional adjacency.
+- Visual QA remains metadata-based; pixel-semantic rendering review is not
+  claimed as automated.
+- Real Blender/Sculta runtime tests were not added or run in this scope.

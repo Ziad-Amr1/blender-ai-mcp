@@ -46,7 +46,9 @@ Upstream references:
 | Agent Orchestrator | This project | Planning, task decomposition, backend selection, bounded execution, error recovery, evidence collection |
 | Geometry Backend | Sculta (optional) | Headless procedural solids/meshes, CSG, parametric scripts, strict mesh invariants, geometry critique |
 | Scene & Presentation Backend | Blender | Existing scenes, Blender object workflow, materials, UV/texture work, rigging/animation, lighting, rendering and compositing |
-| Evaluation | This project | Architectural criteria, geometry validity, interoperability, visual quality, and traceable evidence |
+| Future Computational Backend | Rhino/Grasshopper | Algorithmic form-finding and node-based parametric workflows where they add measurable value |
+| Future BIM Backend | Revit or another BIM API | Native BIM elements, levels, rooms/spaces, schedules, parameters, relationships, model QA |
+| Evaluation | This project | Architectural correctness, geometry validity, interoperability, visual quality, human approval gates |
 
 ## 4. First integration contract
 

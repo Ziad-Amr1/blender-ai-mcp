@@ -23,6 +23,7 @@ class TaskDomain(str, Enum):
     RENDERING = "rendering"
     VISUAL_QA = "visual_qa"
     ARCHITECTURAL_PLANNING = "architectural_planning"
+    ARCHITECTURAL_QA = "architectural_qa"
 
 
 @dataclass(frozen=True)
@@ -190,6 +191,20 @@ def build_capabilities(
             ),
         ),
         Capability(
+            capability_id="blender.architectural_qa",
+            domain=TaskDomain.ARCHITECTURAL_QA,
+            executor="Blender",
+            title="Evaluate architectural brief requirements against tagged scene evidence",
+            status=read_status,
+            mutability="read_only",
+            tools=("blender_validate_architecture", "blender_validate_scene"),
+            prerequisites=("Blender live bridge connected", "Semantic ai_* tags on authored scene objects"),
+            limitations=(
+                "Checks only the spaces, floor areas, and circulation widths represented by explicit metadata.",
+                "Adjacency is reported as a center-distance proxy, not a functional or code-compliance decision.",
+            ),
+        ),
+        Capability(
             capability_id="agent.architectural_planning",
             domain=TaskDomain.ARCHITECTURAL_PLANNING,
             executor="Blender AI Agent",
@@ -212,6 +227,7 @@ _DOMAIN_PREFERENCES: dict[TaskDomain, tuple[str, ...]] = {
     TaskDomain.RENDERING: ("blender.rendering",),
     TaskDomain.VISUAL_QA: ("blender.visual_qa", "blender.scene.inspect"),
     TaskDomain.ARCHITECTURAL_PLANNING: ("agent.architectural_planning",),
+    TaskDomain.ARCHITECTURAL_QA: ("blender.architectural_qa",),
 }
 
 

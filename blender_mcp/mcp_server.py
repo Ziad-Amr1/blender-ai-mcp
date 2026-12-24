@@ -48,7 +48,7 @@ mcp = FastMCP(
         "6. Staging & Lighting: Call blender_setup_camera_light to position the camera and illuminate the scene. "
         "7. Output & Export: Call blender_render_viewport to capture a rendered image (EEVEE/Cycles) or "
         "   blender_export_model to export standard 3D assets (.obj, .stl, .fbx, .gltf, .ply). "
-        "8. Architectural Agent: Use blender_scene_intelligence, blender_architectural_create, blender_geometry_nodes_array, blender_visual_intelligence, blender_rendering_setup, and blender_validate_scene. 9. Advanced Automation: Call blender_execute_python for custom bpy/bmesh scripts (requires BLENDER_ALLOW_PYTHON_EXEC=true)."
+        "8. Architectural Agent workflow: translate the user's request into the normalized project/site/users/spaces/adjacency/circulation/design-intent brief and call blender_plan_architectural_task; inspect the current scene; resolve missing requirements; execute the returned Blender tool sequence; tag authored spaces with space_id and level; update the persisted workflow checkpoint after milestones; call blender_validate_architecture and blender_validate_scene; then stage and render a preview. Do not invent dimensions or claim code/structural compliance. No separate approval layer is used. 9. Advanced Automation: Call blender_execute_python for custom bpy/bmesh scripts (requires BLENDER_ALLOW_PYTHON_EXEC=true)."
     )
 )
 
@@ -757,6 +757,10 @@ register_sculta_tools(mcp, client)
 # Blender-local capability discovery and deterministic task planning.
 from .capability_tools import register_capability_tools
 register_capability_tools(mcp, client)
+
+# Structured architectural briefs, architectural QA, and persisted task workflow.
+from .architectural_agent_tools import register_architectural_agent_tools
+register_architectural_agent_tools(mcp, client)
 
 
 def main():

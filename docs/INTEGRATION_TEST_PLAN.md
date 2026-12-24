@@ -72,8 +72,12 @@
 | Python execution disabled | Connected bridge reports false | Read-only QA remains ready; mutation routes report configure |
 | Optional Sculta unavailable | Sculta CLI missing | Geometry planning falls back to Blender-native geometry |
 | Optional Sculta available | CLI and Blender handoff prerequisites pass | Geometry planning recommends Sculta → Blender |
-| Architectural planner absent | No full brief-reasoning engine registered | Capability reports not_implemented |
-| Workflow context | Multiple tool summaries are recorded | Only the configured number of recent events is retained |
+| Structured architectural planning | Valid normalized brief | Staged plan created and checkpoint persisted |
+| Incomplete architectural brief | Missing site/program/design inputs | Plan records missing information and does not proceed to modeling |
+| Tagged space QA | Objects tagged with ai_space_id and ai_role | Required space presence and floor-area checks are reported |
+| Circulation QA | Route objects tagged with origin, destination, and clear width | Tagged width compared with the brief; absent metadata reported not_evaluable |
+| Adjacency QA | Space objects have world bounds | Center-distance proxy is reported without asserting functional adjacency |
+| Workflow context | Multiple progress updates are recorded | Checkpoint is atomically persisted and history remains bounded |
 | Requirement contract | Normative, project-target, advisory inputs | Levels remain distinct; normative values require a reference |
 | Evidence contract | Native and external estimates | Provenance and limitations remain explicit |
 

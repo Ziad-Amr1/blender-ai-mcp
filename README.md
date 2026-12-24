@@ -174,7 +174,7 @@ v                                     v
 
 ## Exposed MCP Tools
 
-The server exposes 25 tools with full MCP `ToolAnnotations` metadata:
+The server exposes 29 tools with full MCP `ToolAnnotations` metadata:
 
 | Tool Name | Type | Annotations | Description |
 | :--- | :--- | :--- | :--- |
@@ -210,27 +210,49 @@ Sculta remains an optional external process. The projects retain separate source
 
 ---
 
-## Blender-Local Capability Planning
+## Blender-Local Architectural Task Planning
 
-The server exposes two read-only tools for describing and planning work within
-this Blender environment:
+The server exposes a structured architectural workflow:
 
-- **blender_capability_status** reports the current Blender bridge state, optional
-  Sculta CLI availability, and the capabilities implemented in this repository.
-- **blender_plan_task** recommends a local capability for a declared task domain.
-  It does not execute tools; the agent invokes the suggested MCP tool as the
-  next step.
+- **blender_plan_architectural_task** validates a normalized project brief,
+  creates a staged task plan, and persists its first checkpoint.
+- **blender_validate_architecture** compares explicit brief requirements with
+  tagged Blender scene objects.
+- **blender_get_workflow_checkpoint** retrieves saved task context and progress.
+- **blender_update_workflow_checkpoint** records completed steps, decisions,
+  blockers, and the next action.
+- **blender_capability_status** reports implemented Blender capabilities and
+  runtime readiness.
+- **blender_plan_task** recommends a local capability for a declared domain.
+
+The task plan is non-executing: the host AI agent interprets the user's request,
+fills the normalized brief, invokes the plan tool, and then executes its listed
+Blender MCP tools in sequence. No external desktop applications are launched
+or connected, and there is no additional user-approval workflow.
 
 The internal capability registry uses stable capability IDs, explicit runtime
 status, mutability, prerequisites, tool names, and limitations. The planner can
 choose Blender-native tools or the optional Sculta-to-Blender geometry handoff.
 It does not connect to or launch other desktop applications.
 
-The workflow contracts retain task goals, decisions, constraints, blockers,
-next actions, and a bounded history of concise tool-result evidence. Requirement
-levels distinguish normative standards, project targets, and advisory values.
-Analysis evidence records its engine, provenance, result type, warnings, and
-limitations.
+The architectural workflow now accepts a normalized brief (project, site,
+users, spaces, adjacency, circulation, constraints, and design intent), checks
+completeness, and creates a staged modeling/QA/render plan. The plan is persisted
+as a JSON workflow checkpoint under `BLENDER_WORKFLOW_DIR` (default:
+`~/.blender-ai-mcp/workflows`). Use `blender_get_workflow_checkpoint` and
+`blender_update_workflow_checkpoint` to resume and record progress.
+
+Architectural geometry can be tagged with `space_id`, `level`, and semantic
+roles. Scene inspection now returns world dimensions, world bounds, and
+`ai_*` custom properties. `blender_validate_architecture` checks tagged space
+presence and floor areas, verifies explicitly tagged circulation widths, and
+reports adjacency center-distance proxies without pretending those proxies
+prove functional adjacency or code compliance.
+
+Requirement levels distinguish normative standards, project targets, and
+advisory values. Analysis evidence records its engine, provenance, result type,
+warnings, and limitations. Visual checks still use scene metadata; no automatic
+pixel-semantic image interpretation is claimed.
 
 This adds no separate user-approval workflow: the user's task instruction is
 the task direction. The existing `BLENDER_ALLOW_PYTHON_EXEC` host setting
@@ -247,16 +269,16 @@ Open source under the MIT License.
 
 ## Architectural AI Agent Layers (feature branch)
 
-The MCP server now registers six architectural-agent capability groups:
+The MCP server provides architectural-agent tools across scene intelligence, modeling, procedural design, visual readiness, rendering, planning, workflow tracking, and validation:
 
 | Layer | MCP entry points | Current scope |
 |---|---|---|
 | Scene Intelligence | `blender_scene_intelligence` | Collections, parent hierarchy, world bounds, dimensions, modifiers, materials and mesh statistics |
-| Architectural Modeling | `blender_architectural_create` | Parametric block-out elements: walls, floors, columns, stair flights, facade fins and furniture blocks |
+| Architectural Modeling | `blender_architectural_create` | Walls, floors, columns, beams, roof slabs, ramps, stairs, facade fins, window/door assemblies, railings, furniture, and semantic space tags |
 | Procedural Design | `blender_procedural_array`, `blender_geometry_nodes_array` | Non-destructive Array modifier and Geometry Nodes Mesh Line instancing |
 | Visual Intelligence | `blender_visual_intelligence` | Camera, lights, render settings and missing-material readiness checks |
 | Rendering Intelligence | `blender_rendering_setup` | Starter architectural camera and three-point area-light rig |
-| Validation & QA | `blender_validate_scene` | Read-only non-manifold, zero-area-face, material, scale, camera and lighting checks |
+| Validation & QA | `blender_validate_scene`, `blender_validate_architecture` | Geometry checks plus evidence-based checks for tagged spaces, floor areas, circulation widths and adjacency proxies |
 
 These are initial functional tools, not a claim of a complete autonomous architectural designer. The modeling tool creates clean block-out geometry; it does not replace a detailed BIM authoring workflow. Visual Intelligence currently evaluates scene metadata and does not semantically interpret rendered pixels. Validation reports issues but does not silently repair or overwrite geometry.
 

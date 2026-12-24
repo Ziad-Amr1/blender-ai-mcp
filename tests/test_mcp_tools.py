@@ -1,7 +1,7 @@
 """
 Tests for Blender MCP Tools and Annotations
 ===========================================
-Verifies the 25 Blender MCP tools and their ToolAnnotations metadata.
+Verifies all 29 Blender MCP tools and their ToolAnnotations metadata.
 """
 
 import asyncio
@@ -13,7 +13,7 @@ from blender_mcp.mcp_server import mcp, blender_get_connection_status
 
 def test_all_blender_tools_registered_with_annotations():
     tools = asyncio.run(mcp.list_tools())
-    assert len(tools) == 25
+    assert len(tools) == 29
 
     tool_dict = {t.name: t for t in tools}
     expected_tools = [
@@ -42,6 +42,10 @@ def test_all_blender_tools_registered_with_annotations():
         "blender_sculta_model_to_scene",
         "blender_capability_status",
         "blender_plan_task",
+        "blender_plan_architectural_task",
+        "blender_validate_architecture",
+        "blender_get_workflow_checkpoint",
+        "blender_update_workflow_checkpoint",
     ]
 
     for name in expected_tools:
