@@ -130,6 +130,25 @@ result = {
                     pass
             return {"error": str(e), "fallback_result": res}
 
+    def validate_scene(self) -> Dict[str, Any]:
+        """Run the bridge's fixed, read-only geometry validation endpoint."""
+        try:
+            req = urllib.request.Request(
+                f"{self.bridge_url}/validate",
+                headers=self._get_headers({"Accept": "application/json"})
+            )
+            with urllib.request.urlopen(req, timeout=25.0) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", "ignore")
+            try:
+                parsed = json.loads(err_body)
+                return {"success": False, "http_code": e.code, "error": parsed.get("error", err_body)}
+            except Exception:
+                return {"success": False, "http_code": e.code, "error": err_body}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
     def query_objects(self, name_filter: str = "", object_type: str = "") -> List[Dict[str, Any]]:
         """Filter objects in the active scene by name substring and/or type."""
         scene = self.inspect_scene()
