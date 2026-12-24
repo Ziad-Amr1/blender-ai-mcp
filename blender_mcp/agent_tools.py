@@ -267,33 +267,3 @@ result={{"success":True,"camera":cam.name,"lights":created,"render_engine":scene
     )
     async def blender_validate_scene() -> Dict[str, Any]:
         return client.validate_scene()
-    async def blender_validate_scene() -> Dict[str, Any]:
-        code = r'''
-import bpy, bmesh
-issues=[]
-mesh_report=[]
-for obj in bpy.context.scene.objects:
-    if obj.type!="MESH" or obj.data is None: continue
-    bm=bmesh.new()
-    bm.from_mesh(obj.data)
-    nonmanifold=sum(1 for e in bm.edges if not e.is_manifold)
-    zero_area=sum(1 for f in bm.faces if f.calc_area() <= 1e-10)
-    bm.free()
-    missing_material=not obj.data.materials or all(m is None for m in obj.data.materials)
-    unapplied_scale=any(abs(s-1.0)>1e-4 for s in obj.scale)
-    row={"object":obj.name,"vertices":len(obj.data.vertices),"faces":len(obj.data.polygons),
-         "non_manifold_edges":nonmanifold,"zero_area_faces":zero_area,
-         "missing_material":missing_material,"unapplied_scale":unapplied_scale}
-    mesh_report.append(row)
-    if nonmanifold: issues.append({"object":obj.name,"severity":"warning","issue":f"{nonmanifold} non-manifold edges"})
-    if zero_area: issues.append({"object":obj.name,"severity":"error","issue":f"{zero_area} zero-area faces"})
-    if missing_material: issues.append({"object":obj.name,"severity":"info","issue":"No material assigned"})
-if bpy.context.scene.camera is None: issues.append({"severity":"warning","issue":"No active camera"})
-if not any(o.type=="LIGHT" and o.visible_get() for o in bpy.context.scene.objects):
-    issues.append({"severity":"warning","issue":"No visible lights"})
-result={"success":True,"mesh_count":len(mesh_report),"issue_count":len(issues),
-        "issues":issues,"meshes":mesh_report,
-        "note":"Read-only checks; no mesh repair or transform application was performed."}
-'''
-        return execute(code)
-
