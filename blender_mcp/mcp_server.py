@@ -750,6 +750,10 @@ async def blender_export_model(
 from .agent_tools import register_agent_tools
 register_agent_tools(mcp, client)
 
+# Optional Sculta geometry backend (external CLI; no vendored upstream code).
+from .sculta_tools import register_sculta_tools
+register_sculta_tools(mcp, client)
+
 
 def main():
     """CLI entry point for running the Blender MCP stdio server."""

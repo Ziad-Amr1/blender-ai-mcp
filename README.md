@@ -174,7 +174,7 @@ v                                     v
 
 ## Exposed MCP Tools
 
-The server exposes 21 tools with full MCP `ToolAnnotations` metadata:
+The server exposes 23 tools with full MCP `ToolAnnotations` metadata:
 
 | Tool Name | Type | Annotations | Description |
 | :--- | :--- | :--- | :--- |
@@ -192,6 +192,21 @@ The server exposes 21 tools with full MCP `ToolAnnotations` metadata:
 | `blender_render_viewport` | Rendering | `readOnly: false`, `destructive: true` | Capture still render from camera to disk using EEVEE or Cycles. |
 | `blender_import_model` | Exchange | `readOnly: false`, `destructive: false` | Import standard 3D formats (.stl, .obj, .fbx, .gltf, .glb, .ply). |
 | `blender_export_model` | Exchange | `readOnly: false`, `destructive: true` | Export scene or selected objects to STL, OBJ, FBX, or GLTF. |
+
+---
+
+## Optional Sculta Geometry Engine
+
+Sculta can be installed separately and exposed through two additional MCP tools:
+
+- **blender_sculta_status** checks whether the external Sculta CLI is available and reports its version.
+- **blender_sculta_model_to_scene** evaluates a bounded Sculta-Pipe script in an isolated subprocess, requests strict geometry checks, exports a temporary multi-part GLB, and appends that GLB to the active Blender scene.
+
+Configure the native Sculta executable with the SCULTA_BIN environment variable (or put the sculta executable on PATH). This integration does not install, bundle, or copy Sculta into this repository.
+
+The Blender bridge must be running on the local host. Importing the generated GLB uses the existing Blender execution endpoint, so it also requires BLENDER_ALLOW_PYTHON_EXEC=true on that trusted local host. The tool is additive: it does not delete or replace existing Blender objects. It applies a script-size limit, a bounded timeout, no-filesystem evaluation, and strict validation by default.
+
+Sculta remains an optional external process. The projects retain separate source trees and licenses; review Sculta's GPL-3.0-or-later terms before redistributing its executable or creating a combined distribution. See docs/SCULTA_INTEGRATION_DECISION.md and docs/ROADMAP.md.
 
 ---
 
