@@ -19,43 +19,24 @@ def register_agent_tools(mcp, client):
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     )
     async def blender_scene_intelligence() -> Dict[str, Any]:
-        code = r'''
-import bpy
-from mathutils import Vector
-objects = []
-for obj in bpy.context.scene.objects:
-    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
-    mins = [min(v[i] for v in corners) for i in range(3)] if corners else [0,0,0]
-    maxs = [max(v[i] for v in corners) for i in range(3)] if corners else [0,0,0]
-    data = obj.data if obj.type == "MESH" else None
-    objects.append({
-        "name": obj.name, "type": obj.type,
-        "parent": obj.parent.name if obj.parent else None,
-        "collections": [c.name for c in obj.users_collection],
-        "location_world": [round(v, 4) for v in obj.matrix_world.translation],
-        "dimensions": [round(v, 4) for v in obj.dimensions],
-        "bounds_world": {"min": mins, "max": maxs},
-        "modifiers": [{"name": m.name, "type": m.type} for m in obj.modifiers],
-        "materials": [m.name if m else None for m in (data.materials if data else [])],
-        "vertices": len(data.vertices) if data else 0,
-        "edges": len(data.edges) if data else 0,
-        "polygons": len(data.polygons) if data else 0,
-        "visible": obj.visible_get()
-    })
-result = {
-    "scene": bpy.context.scene.name,
-    "file": bpy.data.filepath or None,
-    "blender_version": bpy.app.version_string,
-    "collections": [c.name for c in bpy.data.collections],
-    "object_count": len(objects),
-    "mesh_count": sum(1 for o in objects if o["type"] == "MESH"),
-    "camera_count": sum(1 for o in objects if o["type"] == "CAMERA"),
-    "light_count": sum(1 for o in objects if o["type"] == "LIGHT"),
-    "objects": objects
-}
-'''
-        return execute(code)
-
+        snapshot = client.inspect_scene()
+        if "objects" not in snapshot:
+            return {"success": False, "error": snapshot.get("error", "Scene inspection failed")}
+        status = client.get_status()
+        objects = snapshot["objects"]
+        return {
+            "success": True,
+            "scene": snapshot.get("filepath"),
+            "blender_version": snapshot.get("blender_version"),
+            "active_object": snapshot.get("active_object"),
+            "object_count": len(objects),
+            "mesh_count": sum(1 for obj in objects if obj.get("type") == "MESH"),
+            "camera_count": sum(1 for obj in objects if obj.get("type") == "CAMERA"),
+            "light_count": sum(1 for obj in objects if obj.get("type") == "LIGHT"),
+            "objects": objects,
+            "bridge_thread_check": status.get("is_main_thread"),
+            "read_only": True,
+        }
     @mcp.tool(
         name="blender_architectural_create",
         description="Create a parametric architectural element: wall, floor, column, stair flight, facade fins, or furniture block. Dimensions and location are meters.",
@@ -205,33 +186,31 @@ result={{"success":True,"object":obj.name,"modifier":mod.name,"node_group":ng.na
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     )
     async def blender_visual_intelligence() -> Dict[str, Any]:
-        code = r'''
-import bpy
-scene=bpy.context.scene
-camera=scene.camera
-visible=[o for o in scene.objects if o.visible_get()]
-meshes=[o for o in visible if o.type=="MESH"]
-lights=[o for o in visible if o.type=="LIGHT"]
-warnings=[]
-if camera is None: warnings.append("No active render camera.")
-if not lights: warnings.append("No visible lights.")
-unassigned=[o.name for o in meshes if not o.data.materials or all(m is None for m in o.data.materials)]
-if unassigned: warnings.append("Some visible meshes have no assigned materials.")
-if camera and camera.data.type=="PERSP" and camera.data.lens < 18: warnings.append("Very wide camera lens; check perspective distortion.")
-result={
- "camera": camera.name if camera else None,
- "camera_type": camera.data.type if camera else None,
- "visible_meshes": len(meshes), "visible_lights": len(lights),
- "unassigned_material_objects": unassigned,
- "render_engine": scene.render.engine,
- "resolution": [scene.render.resolution_x,scene.render.resolution_y],
- "resolution_percentage": scene.render.resolution_percentage,
- "warnings": warnings,
- "scope_note": "Scene-metadata visual QA only; rendered-image semantic review requires a vision model."
-}
-'''
-        return execute(code)
-
+        snapshot = client.inspect_scene()
+        if "objects" not in snapshot:
+            return {"success": False, "error": snapshot.get("error", "Scene inspection failed")}
+        objects = [obj for obj in snapshot["objects"] if obj.get("visible", True)]
+        meshes = [obj for obj in objects if obj.get("type") == "MESH"]
+        lights = [obj for obj in objects if obj.get("type") == "LIGHT"]
+        cameras = [obj for obj in objects if obj.get("type") == "CAMERA"]
+        missing_materials = [obj["name"] for obj in meshes if not obj.get("materials")]
+        warnings = []
+        if not cameras:
+            warnings.append("No camera object found.")
+        if not lights:
+            warnings.append("No visible light objects found.")
+        if missing_materials:
+            warnings.append("Some visible meshes have no assigned materials.")
+        return {
+            "success": True,
+            "camera_objects": [obj["name"] for obj in cameras],
+            "visible_meshes": len(meshes),
+            "visible_lights": len(lights),
+            "unassigned_material_objects": missing_materials,
+            "warnings": warnings,
+            "scope_note": "Metadata-based visual readiness check; it does not interpret rendered pixels.",
+            "read_only": True,
+        }
     @mcp.tool(
         name="blender_rendering_setup",
         description="Create or replace a named architectural camera and a basic three-point area-light rig aimed at the scene center; set render resolution and engine.",
@@ -286,6 +265,8 @@ result={{"success":True,"camera":cam.name,"lights":created,"render_engine":scene
         description="Validate scene geometry and presentation readiness: non-manifold mesh edges, zero-area faces, missing materials, unapplied scale and missing camera/lights.",
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
     )
+    async def blender_validate_scene() -> Dict[str, Any]:
+        return client.validate_scene()
     async def blender_validate_scene() -> Dict[str, Any]:
         code = r'''
 import bpy, bmesh
