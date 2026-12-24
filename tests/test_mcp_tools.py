@@ -1,7 +1,7 @@
 """
 Tests for Blender MCP Tools and Annotations
 ===========================================
-Verifies that all 20 MCP tools are registered with proper ToolAnnotations metadata.
+Verifies that all 21 MCP tools are registered with proper ToolAnnotations metadata.
 """
 
 import asyncio
@@ -13,7 +13,7 @@ from blender_mcp.mcp_server import mcp, blender_get_connection_status
 
 def test_all_14_blender_tools_registered_with_annotations():
     tools = asyncio.run(mcp.list_tools())
-    assert len(tools) == 20
+    assert len(tools) == 21
 
     tool_dict = {t.name: t for t in tools}
     expected_tools = [
@@ -34,6 +34,7 @@ def test_all_14_blender_tools_registered_with_annotations():
         "blender_scene_intelligence",
         "blender_architectural_create",
         "blender_procedural_array",
+        "blender_geometry_nodes_array",
         "blender_visual_intelligence",
         "blender_rendering_setup",
         "blender_validate_scene",
