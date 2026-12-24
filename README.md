@@ -111,7 +111,7 @@ The Blender AI Bridge executes code directly within your Blender environment. It
 
 ### 1. Python Execution Control (`BLENDER_ALLOW_PYTHON_EXEC`)
 - **Default:** `false` (arbitrary Python script execution is disabled by default).
-- When disabled, requests to `/execute` return **HTTP 403 Forbidden** before any code is parsed or queued. Read-only inspection (`/status`, `/inspect`) remains functional.
+- When disabled, requests to `/execute` return **HTTP 403 Forbidden** before any code is parsed or queued. Read-only inspection and validation (`/status`, `/inspect`, `/validate`) remain functional.
 - To enable automation scripting in trusted environments, start Blender with:
   ```bash
   set BLENDER_ALLOW_PYTHON_EXEC=true
@@ -222,7 +222,7 @@ These are initial functional tools, not a claim of a complete autonomous archite
 - The root-level `blender_bridge.py` is now a compatibility entry point to that implementation; the duplicate legacy server has been removed.
 - The root-level `blender_client.py` re-exports the maintained package client.
 - The old embedded HTTP server in the companion add-on was unauthenticated and allowed arbitrary Python execution. It has been disabled. The add-on now provides setup guidance only.
-- Arbitrary Python execution remains disabled by default. Because the current client routes modeling operations through the execution endpoint, modeling/mutation tools require explicit opt-in with `BLENDER_ALLOW_PYTHON_EXEC=true` on a trusted local Blender host. Do not expose this endpoint to untrusted networks. For remote use, deploy an authenticated encrypted tunnel/proxy as described in the security section above.
+- Arbitrary Python execution remains disabled by default. Because the current client routes modeling and rendering mutations through the execution endpoint, those tools require explicit opt-in with `BLENDER_ALLOW_PYTHON_EXEC=true` on a trusted local Blender host. Do not expose this endpoint to untrusted networks. For remote use, deploy an authenticated encrypted tunnel/proxy as described in the security section above.
 
 ### Verification status
 
