@@ -1,7 +1,7 @@
 """
 Tests for Blender MCP Tools and Annotations
 ===========================================
-Verifies that all 14 MCP tools are registered with proper ToolAnnotations metadata.
+Verifies that all 20 MCP tools are registered with proper ToolAnnotations metadata.
 """
 
 import asyncio
@@ -13,7 +13,7 @@ from blender_mcp.mcp_server import mcp, blender_get_connection_status
 
 def test_all_14_blender_tools_registered_with_annotations():
     tools = asyncio.run(mcp.list_tools())
-    assert len(tools) == 14
+    assert len(tools) == 20
 
     tool_dict = {t.name: t for t in tools}
     expected_tools = [
@@ -31,6 +31,12 @@ def test_all_14_blender_tools_registered_with_annotations():
         "blender_render_viewport",
         "blender_import_model",
         "blender_export_model",
+        "blender_scene_intelligence",
+        "blender_architectural_create",
+        "blender_procedural_array",
+        "blender_visual_intelligence",
+        "blender_rendering_setup",
+        "blender_validate_scene",
     ]
 
     for name in expected_tools:
@@ -47,6 +53,10 @@ def test_all_14_blender_tools_registered_with_annotations():
     assert tool_dict["blender_delete_objects"].annotations.destructiveHint is True
     assert tool_dict["blender_render_viewport"].annotations.destructiveHint is True
     assert tool_dict["blender_export_model"].annotations.destructiveHint is True
+    assert tool_dict["blender_scene_intelligence"].annotations.readOnlyHint is True
+    assert tool_dict["blender_visual_intelligence"].annotations.readOnlyHint is True
+    assert tool_dict["blender_validate_scene"].annotations.readOnlyHint is True
+    assert tool_dict["blender_architectural_create"].annotations.destructiveHint is False
 
 
 def test_tool_get_connection_status_disconnected():
