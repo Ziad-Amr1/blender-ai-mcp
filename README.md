@@ -210,16 +210,32 @@ Sculta remains an optional external process. The projects retain separate source
 
 ---
 
-## Cross-Engine Capability Routing
+## Blender-Local Capability Planning
 
-The MCP server now exposes two read-only planning tools:
+The server exposes two read-only tools for describing and planning work within
+this Blender environment:
 
-- **blender_backend_status** reports actual Blender/Sculta runtime readiness and distinguishes external RevitAI Studio, DIALux AI Studio, and Rhino/Grasshopper providers that are not connected to this process.
-- **blender_plan_backend_route** recommends a backend for a declared task domain. It does not execute operations or infer a task domain from arbitrary natural language.
+- **blender_capability_status** reports the current Blender bridge state, optional
+  Sculta CLI availability, and the capabilities implemented in this repository.
+- **blender_plan_task** recommends a local capability for a declared task domain.
+  It does not execute tools; the agent invokes the suggested MCP tool as the
+  next step.
 
-The route registry uses live Blender connection state and the explicit `python_exec_enabled` bridge flag. Geometry prefers Sculta only when the complete Sculta-to-Blender handoff is ready; otherwise it falls back to Blender's own procedural tools when available. Native Revit BIM work and DIALux lighting work remain separate provider workflows until their MCP servers are explicitly federated.
+The internal capability registry uses stable capability IDs, explicit runtime
+status, mutability, prerequisites, tool names, and limitations. The planner can
+choose Blender-native tools or the optional Sculta-to-Blender geometry handoff.
+It does not connect to or launch other desktop applications.
 
-The new contracts also preserve task checkpoints, action payload hashes, typed lighting target levels, and analysis provenance. A hash is not an approval token; the durable approval lifecycle and host-native atomic transactions remain separate implementation work. See `docs/CROSS_PROJECT_INTEGRATION.md`.
+The workflow contracts retain task goals, decisions, constraints, blockers,
+next actions, and a bounded history of concise tool-result evidence. Requirement
+levels distinguish normative standards, project targets, and advisory values.
+Analysis evidence records its engine, provenance, result type, warnings, and
+limitations.
+
+This adds no separate user-approval workflow: the user's task instruction is
+the task direction. The existing `BLENDER_ALLOW_PYTHON_EXEC` host setting
+remains a runtime security control, not an agent approval step.
+
 
 ---
 

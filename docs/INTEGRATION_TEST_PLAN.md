@@ -1,14 +1,14 @@
-# Sculta Interoperability Test Plan
+# Blender Architectural Agent Verification Plan
 
 ## Test environments
 
 - Python package: this branch, installed with test dependencies.
-- Sculta: separately installed native CLI; record exact version output.
 - Blender: separately installed local runtime; record exact version.
+- Optional Sculta CLI: separately installed native CLI; record exact version output.
 - Bridge: loopback only, isolated test port/document, no production file open.
-- Permission: enable Blender Python execution only on the trusted local test host.
+- Python execution: enable only on the trusted local test host when mutation tests require it.
 
-## Gate A — Adapter tests (CI-safe)
+## Gate A — Optional Sculta adapter tests (CI-safe)
 
 | Case | Setup | Expected result |
 |---|---|---|
@@ -34,66 +34,64 @@
 1. Open a new factory-startup test file in a local Blender instance.
 2. Connect the local bridge on loopback using a dedicated port.
 3. Import one-part and multi-part GLB outputs.
-4. Compare expected and imported bounding-box dimensions (initial target:
-   1e-5 m for simple primitives; adjust only with measured evidence).
+4. Compare expected and imported bounding-box dimensions with measured fixtures.
 5. Verify vertical axis/orientation, part separation, face normals, object names,
    and material assignment.
 6. Run blender_validate_scene after import and capture warnings.
 7. Confirm original scene objects remain present.
 8. Confirm temporary GLB files are removed after the tool returns.
 
-## Gate D — Architectural proof-of-concept
+## Gate D — Architectural proof of concept
 
 ### 1. Facade fins
 
 - Generate a host wall plus a repeated fin array with named parts.
 - Change fin count, spacing, depth, and overall width.
 - Verify the generated envelope and each fin remains within the facade boundary.
-- Compare Sculta generation and Blender Array/Geometry Nodes on equal inputs.
 
 ### 2. Space-frame segment
 
-- Generate a small, bounded space-frame module with named members and nodes.
-- Check connected components, duplicate or coincident nodes, member clashes,
+- Generate a bounded space-frame module with named members and nodes.
+- Check connected components, duplicate/coincident nodes, member clashes,
   unsupported intersections, and overall envelope.
 - Do not claim structural adequacy from geometric connectivity alone.
 
-### 3. Design-to-Blender handoff
+### 3. Existing-scene edit
 
-- Export all parts into GLB and import additively.
-- Compare axes, scale, bounding boxes, names, materials, and object count.
-- Record known losses; do not infer parametric editability from a mesh import.
+- Inspect a disposable scene.
+- Apply a requested edit to named objects.
+- Compare before/after object counts, names, transforms, and bounding boxes.
+- Confirm unrelated scene objects remain unchanged.
+
+## Gate E — Agent contracts and local task planning
+
+| Case | Runtime evidence | Expected result |
+|---|---|---|
+| Blender bridge connected | Read-only status is available | Scene inspection and visual QA capabilities report ready |
+| Blender bridge disconnected | No live Blender status | Mutating and read-only capabilities report bridge_disconnected |
+| Python execution disabled | Connected bridge reports false | Read-only QA remains ready; mutation routes report configure |
+| Optional Sculta unavailable | Sculta CLI missing | Geometry planning falls back to Blender-native geometry |
+| Optional Sculta available | CLI and Blender handoff prerequisites pass | Geometry planning recommends Sculta → Blender |
+| Architectural planner absent | No full brief-reasoning engine registered | Capability reports not_implemented |
+| Workflow context | Multiple tool summaries are recorded | Only the configured number of recent events is retained |
+| Requirement contract | Normative, project-target, advisory inputs | Levels remain distinct; normative values require a reference |
+| Evidence contract | Native and external estimates | Provenance and limitations remain explicit |
+
+Every planner result must set execution_performed=false. Tool execution happens
+only when the agent invokes the suggested Blender MCP tool as a separate step.
 
 ## Result template
 
 - Date / machine / OS:
-- Sculta version:
 - Blender version:
+- Sculta version (if used):
 - Python version:
-- Input script + SHA-256:
-- Sculta exit code / strict result:
-- GLB size + SHA-256:
-- Imported object count:
+- Input task + relevant constraints:
+- Tool sequence:
+- Before/after object count:
 - Expected vs actual dimensions:
 - Unit / axis result:
 - Geometry validation:
 - Material / naming preservation:
-- Temporary-file cleanup:
+- Warnings and limitations:
 - Pass / fail + evidence links:
-
-
-## Gate E — Cross-engine capability routing
-
-| Case | Runtime evidence | Expected route |
-|---|---|---|
-| Sculta CLI + connected Blender + Python execution enabled | Both providers report ready | Geometry recommends Sculta → Blender |
-| Sculta absent + Blender mutation ready | Sculta unavailable, Blender ready | Geometry falls back to Blender procedural tools |
-| Blender connected but Python execution disabled | Read-only bridge status | Mutating geometry asks for explicit local setup; read-only QA remains available |
-| Revit provider not federated | No Revit MCP client in this server | BIM task is handed off; never reported as executed |
-| DIALux provider not federated | No DIALux MCP client in this server | Lighting task is handed off; native calculation remains a manual/version-specific step |
-| Native DIALux API not verified | Audit evidence only | Capability stays manual handoff, not ready |
-| Architectural planning layer absent | No task reasoner registered | Route is blocked with the missing capability identified |
-
-All route-planning tests must verify `execution_performed=false`: route selection is
-not execution. Provider federation tests are separate and must use disposable
-projects and explicit approval.

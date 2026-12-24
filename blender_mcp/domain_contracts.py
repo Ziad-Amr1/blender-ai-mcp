@@ -1,8 +1,8 @@
-"""Cross-backend requirement and evidence contracts.
+"""Typed architectural requirements and analysis provenance contracts.
 
-Lighting targets are tagged so normative requirements, project targets and
-advisory preferences cannot be silently conflated. Evidence carries provenance
-so external estimates are never presented as native application results.
+Requirement levels keep external standards, project-defined targets, and
+non-binding advice distinct. Analysis evidence records where a result came
+from and what it does not prove.
 """
 from __future__ import annotations
 
@@ -12,14 +12,6 @@ from typing import Literal
 
 
 RequirementLevel = Literal["normative", "project-target", "advisory"]
-LIGHTING_METRICS = frozenset({
-    "illuminance_avg",
-    "uniformity_u0",
-    "ugr",
-    "lpd_w_m2",
-    "color_temperature_k",
-    "color_rendering_index",
-})
 
 
 @dataclass(frozen=True)
@@ -31,8 +23,8 @@ class RequirementTarget:
     reference: str | None = None
 
     def __post_init__(self) -> None:
-        if self.metric not in LIGHTING_METRICS:
-            raise ValueError(f"unsupported lighting metric: {self.metric!r}")
+        if not self.metric.strip():
+            raise ValueError("requirement metric is required")
         if not math.isfinite(float(self.value)):
             raise ValueError("requirement value must be finite")
         if not self.unit.strip():
@@ -51,6 +43,14 @@ class AnalysisEvidence:
     native_result: bool
     warnings: tuple[str, ...] = ()
     limitations: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.engine.strip():
+            raise ValueError("evidence engine is required")
+        if not self.provenance.strip():
+            raise ValueError("evidence provenance is required")
+        if not self.result_kind.strip():
+            raise ValueError("evidence result_kind is required")
 
     def to_dict(self) -> dict:
         return {

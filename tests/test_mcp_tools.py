@@ -1,7 +1,7 @@
 """
 Tests for Blender MCP Tools and Annotations
 ===========================================
-Verifies that all 25 MCP tools are registered with proper ToolAnnotations metadata.
+Verifies the 25 Blender MCP tools and their ToolAnnotations metadata.
 """
 
 import asyncio
@@ -40,8 +40,8 @@ def test_all_blender_tools_registered_with_annotations():
         "blender_validate_scene",
         "blender_sculta_status",
         "blender_sculta_model_to_scene",
-        "blender_backend_status",
-        "blender_plan_backend_route",
+        "blender_capability_status",
+        "blender_plan_task",
     ]
 
     for name in expected_tools:
@@ -64,8 +64,8 @@ def test_all_blender_tools_registered_with_annotations():
     assert tool_dict["blender_architectural_create"].annotations.destructiveHint is False
     assert tool_dict["blender_sculta_status"].annotations.readOnlyHint is True
     assert tool_dict["blender_sculta_model_to_scene"].annotations.readOnlyHint is False
-    assert tool_dict["blender_backend_status"].annotations.readOnlyHint is True
-    assert tool_dict["blender_plan_backend_route"].annotations.readOnlyHint is True
+    assert tool_dict["blender_capability_status"].annotations.readOnlyHint is True
+    assert tool_dict["blender_plan_task"].annotations.readOnlyHint is True
 
 
 def test_tool_get_connection_status_disconnected():

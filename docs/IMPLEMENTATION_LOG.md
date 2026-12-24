@@ -1,6 +1,6 @@
 # Implementation Log
 
-## 2026-12-24 — Sculta integration first slice
+## 2026-12-24 — Optional Sculta geometry slice
 
 ### Added
 
@@ -11,7 +11,6 @@
 - MCP status tool and additive GLB-to-Blender handoff tool.
 - Unit tests for missing CLI, version probe, safe argv/stdin, no-filesystem
   mode, strict failure, input bounds, and timeout behavior.
-- MCP inventory assertions updated from 21 to 23 tools.
 
 ### Safety boundaries
 
@@ -20,41 +19,29 @@
 - 64 KiB script cap and 1–120 second runtime cap.
 - no-fs and strict enabled by default.
 - Temporary GLB handoff; existing Blender objects are not deleted or replaced.
-- Blender import still requires the explicitly enabled trusted-local Python
-  execution endpoint.
+- Blender import still requires the trusted-local Python execution setting.
 
 ### Verification state
 
-- Repository writes are on feat/blender-ai-agent-platform only.
-- GitHub Actions/CI result: pending at time of this log.
-- Actual Sculta CLI invocation: not run in this environment.
-- Actual Blender runtime import: not run in this environment.
-- Unit tests are added but must be confirmed by CI before this slice is verified.
+- Repository work remains on feat/blender-ai-agent-platform.
+- Actual Sculta CLI invocation and Blender runtime import require local smoke tests.
+- CI verifies Python-side behavior; it does not prove a local Blender/Sculta runtime pass.
 
+## 2026-12-24 — Blender-native agent architecture
 
-## 2026-12-24 — Revit/DIALux pattern reuse and backend routing
+### Added and retained
 
-### Added
+- Canonical capability metadata for Blender-local tools and the optional Sculta geometry route.
+- Deterministic task planning that recommends a local capability without executing it.
+- Compact workflow checkpoints with bounded recent tool summaries, provenance, warnings, and artifact references.
+- Typed requirement levels: normative, project-target, and advisory.
+- General analysis evidence describing engine, provenance, result type, warnings, and limitations.
+- Existing architectural tools for scene intelligence, block-out modeling, procedural arrays, visual readiness, rendering setup, and read-only validation.
 
-- Live `python_exec_enabled` field in Blender bridge status.
-- Canonical multi-backend capability registry.
-- Read-only MCP tools for backend status and deterministic task-domain routing.
-- Serializable compact workflow checkpoints and stable action JSON hashing.
-- Typed lighting requirement levels and analysis provenance evidence.
-- Cross-project integration decision and routing test plan.
+### Explicit scope
 
-### Reused design patterns
-
-- RevitAI Studio: capability metadata, plan-versus-execute boundary, action hash,
-  target host context, and explicit transaction/rollback lessons.
-- DIALux AI Studio: capability states, ask-user/manual handoff routing, compact
-  task checkpoints, requirement levels, and result provenance.
-
-### Not connected / not claimed
-
-- RevitAI Studio and DIALux AI Studio remain separate MCP providers; this server
-  does not invoke their tools yet.
-- No DIALux native calculation automation is claimed.
-- No durable approval-token store or receiver-side replay protection is implemented.
-- The route planner accepts an explicit task domain; it is not an LLM intent classifier.
-- No architectural task reasoner is implemented yet.
+- No connection to, launch of, or federation with other desktop applications.
+- No separate approval system or approval tokens.
+- The existing Blender host security setting for arbitrary Python execution remains independent of task intent.
+- The local task planner is deterministic and accepts an explicit task domain; natural-language intent classification is future work.
+- No full architectural reasoning/alternatives engine is claimed yet.
