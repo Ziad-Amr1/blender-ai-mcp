@@ -11,7 +11,7 @@ import pytest
 from blender_mcp.mcp_server import mcp, blender_get_connection_status
 
 
-def test_all_14_blender_tools_registered_with_annotations():
+def test_all_blender_tools_registered_with_annotations():
     tools = asyncio.run(mcp.list_tools())
     assert len(tools) == 21
 
