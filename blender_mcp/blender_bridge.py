@@ -250,6 +250,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
                 return {
                     "status": "connected",
+                    "python_exec_enabled": ALLOW_PYTHON_EXEC,
                     "blender_version": bpy.app.version_string,
                     "filepath": bpy.data.filepath or "Untitled.blend",
                     "mode": mode,
@@ -293,14 +294,36 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
             def get_inspect_data():
                 objs = []
+                from mathutils import Vector
                 for o in bpy.data.objects:
+                    world_corners = [o.matrix_world @ Vector(corner) for corner in o.bound_box] if o.bound_box else []
+                    world_bounds = None
+                    if world_corners:
+                        world_bounds = {
+                            "min": [round(min(point[i] for point in world_corners), 4) for i in range(3)],
+                            "max": [round(max(point[i] for point in world_corners), 4) for i in range(3)],
+                        }
+                    custom_properties = {}
+                    for key in o.keys():
+                        if not str(key).startswith("ai_"):
+                            continue
+                        value = o.get(key)
+                        if isinstance(value, (str, int, float, bool)):
+                            custom_properties[str(key)] = value
+                        elif isinstance(value, (list, tuple)):
+                            custom_properties[str(key)] = list(value)
                     objs.append({
                         "name": o.name,
                         "type": o.type,
                         "location": [round(v, 4) for v in o.location],
+                        "dimensions": [round(v, 4) for v in o.dimensions],
+                        "world_bounds": world_bounds,
                         "scale": [round(v, 4) for v in o.scale],
                         "rotation_euler": [round(v, 4) for v in o.rotation_euler],
                         "visible": o.visible_get(),
+                        "parent": o.parent.name if o.parent else None,
+                        "collections": [collection.name for collection in o.users_collection],
+                        "custom_properties": custom_properties,
                         "modifiers": [m.name + ' (' + m.type + ')' for m in o.modifiers],
                         "vertex_count": len(o.data.vertices) if o.type == 'MESH' and o.data else 0,
                         "polygon_count": len(o.data.polygons) if o.type == 'MESH' and o.data else 0,
@@ -345,6 +368,74 @@ class BridgeHandler(BaseHTTPRequestHandler):
             payload["main_thread_id"] = result_container.get("main_thread_id")
             payload["is_main_thread"] = result_container.get("is_main_thread")
 
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(json.dumps(payload).encode("utf-8"))
+
+        elif self.path == "/validate":
+            event = threading.Event()
+            result_container = {}
+
+            def validate_scene_data():
+                issues = []
+                mesh_report = []
+                for obj in bpy.context.scene.objects:
+                    if obj.type != "MESH" or obj.data is None:
+                        continue
+                    bm = bmesh.new()
+                    try:
+                        bm.from_mesh(obj.data)
+                        non_manifold = sum(1 for edge in bm.edges if not edge.is_manifold)
+                        zero_area = sum(1 for face in bm.faces if face.calc_area() <= 1e-10)
+                    finally:
+                        bm.free()
+                    missing_material = not obj.data.materials or all(mat is None for mat in obj.data.materials)
+                    unapplied_scale = any(abs(value - 1.0) > 1e-4 for value in obj.scale)
+                    mesh_report.append({
+                        "object": obj.name,
+                        "vertices": len(obj.data.vertices),
+                        "faces": len(obj.data.polygons),
+                        "non_manifold_edges": non_manifold,
+                        "zero_area_faces": zero_area,
+                        "missing_material": missing_material,
+                        "unapplied_scale": unapplied_scale,
+                    })
+                    if non_manifold:
+                        issues.append({"object": obj.name, "severity": "warning", "issue": f"{non_manifold} non-manifold edges"})
+                    if zero_area:
+                        issues.append({"object": obj.name, "severity": "error", "issue": f"{zero_area} zero-area faces"})
+                    if missing_material:
+                        issues.append({"object": obj.name, "severity": "info", "issue": "No material assigned"})
+                    if unapplied_scale:
+                        issues.append({"object": obj.name, "severity": "info", "issue": "Object scale is not applied"})
+                if bpy.context.scene.camera is None:
+                    issues.append({"severity": "warning", "issue": "No active camera"})
+                if not any(obj.type == "LIGHT" and obj.visible_get() for obj in bpy.context.scene.objects):
+                    issues.append({"severity": "warning", "issue": "No visible lights"})
+                return {
+                    "success": True,
+                    "mesh_count": len(mesh_report),
+                    "issue_count": len(issues),
+                    "issues": issues,
+                    "meshes": mesh_report,
+                    "read_only": True,
+                }
+
+            TASK_QUEUE.put({"func": validate_scene_data, "result_container": result_container, "event": event})
+            finished = event.wait(timeout=20.0)
+            if not finished or not result_container.get("success"):
+                self.send_response(504 if not finished else 500)
+                self.send_header("Content-Type", "application/json")
+                self._send_cors_headers()
+                self.end_headers()
+                error = result_container.get("error") or "Scene validation timed out"
+                self.wfile.write(json.dumps({"error": error}).encode("utf-8"))
+                return
+            payload = result_container.get("result", {})
+            payload["executed_on_thread"] = result_container.get("executed_on_thread")
+            payload["is_main_thread"] = result_container.get("is_main_thread")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self._send_cors_headers()

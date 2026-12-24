@@ -1,7 +1,7 @@
 """
 Tests for Blender MCP Tools and Annotations
 ===========================================
-Verifies that all 14 MCP tools are registered with proper ToolAnnotations metadata.
+Verifies all 30 Blender MCP tools and their ToolAnnotations metadata.
 """
 
 import asyncio
@@ -11,9 +11,9 @@ import pytest
 from blender_mcp.mcp_server import mcp, blender_get_connection_status
 
 
-def test_all_14_blender_tools_registered_with_annotations():
+def test_all_blender_tools_registered_with_annotations():
     tools = asyncio.run(mcp.list_tools())
-    assert len(tools) == 14
+    assert len(tools) == 30
 
     tool_dict = {t.name: t for t in tools}
     expected_tools = [
@@ -31,6 +31,22 @@ def test_all_14_blender_tools_registered_with_annotations():
         "blender_render_viewport",
         "blender_import_model",
         "blender_export_model",
+        "blender_scene_intelligence",
+        "blender_architectural_create",
+        "blender_procedural_array",
+        "blender_geometry_nodes_array",
+        "blender_visual_intelligence",
+        "blender_rendering_setup",
+        "blender_validate_scene",
+        "blender_sculta_status",
+        "blender_sculta_model_to_scene",
+        "blender_capability_status",
+        "blender_plan_task",
+        "blender_plan_architectural_task",
+        "blender_validate_architecture",
+        "blender_get_workflow_checkpoint",
+        "blender_update_workflow_checkpoint",
+        "blender_compare_design_alternatives",
     ]
 
     for name in expected_tools:
@@ -47,6 +63,14 @@ def test_all_14_blender_tools_registered_with_annotations():
     assert tool_dict["blender_delete_objects"].annotations.destructiveHint is True
     assert tool_dict["blender_render_viewport"].annotations.destructiveHint is True
     assert tool_dict["blender_export_model"].annotations.destructiveHint is True
+    assert tool_dict["blender_scene_intelligence"].annotations.readOnlyHint is True
+    assert tool_dict["blender_visual_intelligence"].annotations.readOnlyHint is True
+    assert tool_dict["blender_validate_scene"].annotations.readOnlyHint is True
+    assert tool_dict["blender_architectural_create"].annotations.destructiveHint is False
+    assert tool_dict["blender_sculta_status"].annotations.readOnlyHint is True
+    assert tool_dict["blender_sculta_model_to_scene"].annotations.readOnlyHint is False
+    assert tool_dict["blender_capability_status"].annotations.readOnlyHint is True
+    assert tool_dict["blender_plan_task"].annotations.readOnlyHint is True
 
 
 def test_tool_get_connection_status_disconnected():

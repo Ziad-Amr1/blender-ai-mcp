@@ -48,7 +48,7 @@ mcp = FastMCP(
         "6. Staging & Lighting: Call blender_setup_camera_light to position the camera and illuminate the scene. "
         "7. Output & Export: Call blender_render_viewport to capture a rendered image (EEVEE/Cycles) or "
         "   blender_export_model to export standard 3D assets (.obj, .stl, .fbx, .gltf, .ply). "
-        "8. Advanced Automation: Call blender_execute_python for custom bpy/bmesh scripts (requires BLENDER_ALLOW_PYTHON_EXEC=true)."
+        "8. Architectural Agent workflow: translate the user's request into the normalized project/site/levels/users/spaces/adjacency/circulation/requirements/design-intent brief and call blender_plan_architectural_task; inspect the current scene; resolve missing requirements; propose at least two distinct alternatives; compare explicit numeric metrics with blender_compare_design_alternatives; select a direction with qualitative reasoning; execute the selected Blender tool sequence; tag authored spaces and circulation routes; update the persisted workflow checkpoint after milestones; call blender_validate_architecture and blender_validate_scene; then stage and render a preview. Do not invent dimensions or claim code/structural compliance. No separate approval layer is used. 9. Advanced Automation: Call blender_execute_python for custom bpy/bmesh scripts (requires BLENDER_ALLOW_PYTHON_EXEC=true)."
     )
 )
 
@@ -80,7 +80,7 @@ async def blender_get_connection_status() -> Dict[str, Any]:
             "status": "disconnected",
             "message": (
                 "Cannot connect to Blender Live Bridge. To connect, open Blender, load 'blender_bridge.py' "
-                "(or activate the Blender AI Bridge add-on) and run the bridge server on port 9876."
+                "(the companion add-on is guidance-only; it does not run a server) and run the bridge server on port 9876."
             ),
             "bridge_url": client.bridge_url,
             "details": res["error"]
@@ -744,6 +744,23 @@ async def blender_export_model(
 ) -> Dict[str, Any]:
     """Export scene or selected objects to standard 3D formats ('stl', 'obj', 'fbx', 'gltf', 'glb')."""
     return client.export_model(output_filepath, format_type=format_type, selected_only=selected_only)
+
+
+# Register the six architectural intelligence layers after the core MCP tools.
+from .agent_tools import register_agent_tools
+register_agent_tools(mcp, client)
+
+# Optional Sculta geometry backend (external CLI; no vendored upstream code).
+from .sculta_tools import register_sculta_tools
+register_sculta_tools(mcp, client)
+
+# Blender-local capability discovery and deterministic task planning.
+from .capability_tools import register_capability_tools
+register_capability_tools(mcp, client)
+
+# Structured architectural briefs, architectural QA, and persisted task workflow.
+from .architectural_agent_tools import register_architectural_agent_tools
+register_architectural_agent_tools(mcp, client)
 
 
 def main():

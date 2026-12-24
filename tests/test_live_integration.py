@@ -112,6 +112,7 @@ def test_live_bridge_connection_status(live_blender_bridge):
     """Test 1: Live socket connection handshake and Blender version."""
     status = live_blender_bridge.get_status()
     assert status.get("status") == "connected"
+    assert status.get("python_exec_enabled") is True
     assert status.get("blender_version") == "5.3.0"
     assert "active_object" in status
     assert status.get("executed_on_thread") == "MainThread"
@@ -264,6 +265,7 @@ while globals().get('SERVER_RUNNING', True):
         # Verify status works and executed on main thread
         st = client.get_status()
         assert st.get("status") == "connected"
+        assert st.get("python_exec_enabled") is False
         assert st.get("executed_on_thread") == "MainThread"
         assert st.get("is_main_thread") is True
 
@@ -271,6 +273,12 @@ while globals().get('SERVER_RUNNING', True):
         scene = client.inspect_scene()
         assert "objects" in scene
         assert scene.get("is_main_thread") is True
+
+        # The fixed read-only validation endpoint must remain available in secure mode.
+        validation = client.validate_scene()
+        assert validation.get("success") is True
+        assert validation.get("read_only") is True
+        assert validation.get("is_main_thread") is True
 
         # Verify execute_python is blocked with 403 Forbidden before evaluation
         res = client.execute_python("import os; result = os.name")

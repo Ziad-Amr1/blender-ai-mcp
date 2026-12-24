@@ -46,7 +46,7 @@ An AI Model Context Protocol (MCP) server and bidirectional live bridge for **Bl
 - **Lighting & Camera Setup**: Create and position cameras aimed at 3D targets, configure focal lengths, and set up scene illumination.
 - **PBR Material Creation**: Generate and configure Principled BSDF materials with base color, metallic, roughness, and transmission.
 - **Viewport Rendering**: Capture high-resolution viewport or Cycles/Eevee render frames and return image file paths directly to the AI model.
-- **Two Integration Modes**: Run as a simple script inside Blender's Text Editor or install as a permanent Blender Add-on with a dedicated Sidebar (N-panel) UI.
+- **Maintained Integration Mode**: Run the hardened package bridge from Blender's Text Editor. The companion add-on is guidance-only and does not expose an HTTP server.
 
 ---
 
@@ -67,11 +67,8 @@ pip install -e .
 3. Open `blender_bridge.py` and click **Run Script** (Alt+P).
 4. The bridge starts listening on `http://127.0.0.1:9876`.
 
-#### Option B: Install as Blender Add-on
-1. In Blender, navigate to **Edit > Preferences > Add-ons > Install...**
-2. Select `blender_addon.py`.
-3. Enable the checkbox for **3D View: Blender AI Bridge**.
-4. In the 3D Viewport, press **N** to open the sidebar, select the **AI Bridge** tab, and click **Start Bridge Server**.
+#### Companion Add-on (guidance only)
+The add-on can be installed to display secure setup instructions in the 3D Viewport sidebar. It intentionally does not start a server. The previous embedded server was unauthenticated and allowed arbitrary Python execution.
 
 ---
 
@@ -114,7 +111,7 @@ The Blender AI Bridge executes code directly within your Blender environment. It
 
 ### 1. Python Execution Control (`BLENDER_ALLOW_PYTHON_EXEC`)
 - **Default:** `false` (arbitrary Python script execution is disabled by default).
-- When disabled, requests to `/execute` return **HTTP 403 Forbidden** before any code is parsed or queued. Read-only inspection (`/status`, `/inspect`) remains functional.
+- When disabled, requests to `/execute` return **HTTP 403 Forbidden** before any code is parsed or queued. Read-only inspection and validation (`/status`, `/inspect`, `/validate`) remain functional.
 - To enable automation scripting in trusted environments, start Blender with:
   ```bash
   set BLENDER_ALLOW_PYTHON_EXEC=true
@@ -177,7 +174,7 @@ v                                     v
 
 ## Exposed MCP Tools
 
-The server exposes 14 tools with full MCP `ToolAnnotations` metadata:
+The server exposes 30 tools with full MCP `ToolAnnotations` metadata:
 
 | Tool Name | Type | Annotations | Description |
 | :--- | :--- | :--- | :--- |
@@ -198,5 +195,102 @@ The server exposes 14 tools with full MCP `ToolAnnotations` metadata:
 
 ---
 
+## Optional Sculta Geometry Engine
+
+Sculta can be installed separately and exposed through two additional MCP tools:
+
+- **blender_sculta_status** checks whether the external Sculta CLI is available and reports its version.
+- **blender_sculta_model_to_scene** evaluates a bounded Sculta-Pipe script in an isolated subprocess, requests strict geometry checks, exports a temporary multi-part GLB, and appends that GLB to the active Blender scene.
+
+Configure the native Sculta executable with the SCULTA_BIN environment variable (or put the sculta executable on PATH). This integration does not install, bundle, or copy Sculta into this repository.
+
+The Blender bridge must be running on the local host. Importing the generated GLB uses the existing Blender execution endpoint, so it also requires BLENDER_ALLOW_PYTHON_EXEC=true on that trusted local host. The tool is additive: it does not delete or replace existing Blender objects. It applies a script-size limit, a bounded timeout, no-filesystem evaluation, and strict validation by default.
+
+Sculta remains an optional external process. The projects retain separate source trees and licenses; review Sculta's GPL-3.0-or-later terms before redistributing its executable or creating a combined distribution. See docs/SCULTA_INTEGRATION_DECISION.md and docs/ROADMAP.md.
+
+---
+
+## Blender-Local Architectural Task Planning
+
+The server exposes a structured architectural workflow:
+
+- **blender_plan_architectural_task** validates a normalized brief including building levels and typed requirements, creates a staged task plan, and persists its first checkpoint.
+- **blender_compare_design_alternatives** ranks two or more proposed alternatives using explicit numeric criteria, weights, and measured or clearly labeled estimated values. Missing metrics are not guessed.
+- **blender_validate_architecture** compares explicit brief requirements with
+  tagged Blender scene objects.
+- **blender_get_workflow_checkpoint** retrieves saved task context and progress.
+- **blender_update_workflow_checkpoint** records completed steps, decisions,
+  blockers, and the next action.
+- **blender_capability_status** reports implemented Blender capabilities and
+  runtime readiness.
+- **blender_plan_task** recommends a local capability for a declared domain.
+
+The task plan is non-executing: the host AI agent interprets the user's request,
+fills the normalized brief, invokes the plan tool, and then executes its listed
+Blender MCP tools in sequence. No external desktop applications are launched
+or connected, and there is no additional user-approval workflow.
+
+The internal capability registry uses stable capability IDs, explicit runtime
+status, mutability, prerequisites, tool names, and limitations. The planner can
+choose Blender-native tools or the optional Sculta-to-Blender geometry handoff.
+It does not connect to or launch other desktop applications.
+
+The architectural workflow now accepts a normalized brief (project, site,
+building levels, users, spaces, adjacency, circulation, typed requirements,
+constraints, and design intent), checks completeness, and creates a staged
+alternatives/comparison/modeling/QA/render plan. The plan is persisted
+as a JSON workflow checkpoint under `BLENDER_WORKFLOW_DIR` (default:
+`~/.blender-ai-mcp/workflows`). Use `blender_get_workflow_checkpoint` and
+`blender_update_workflow_checkpoint` to resume and record progress.
+
+Architectural geometry can be tagged with `space_id`, `level`, semantic
+roles, and optional circulation origin/destination/clear-width values. Scene inspection now returns world dimensions, world bounds, and
+`ai_*` custom properties. `blender_validate_architecture` checks tagged space
+presence and floor areas, verifies explicitly tagged circulation widths, and
+reports adjacency center-distance proxies without pretending those proxies
+prove functional adjacency or code compliance.
+
+Requirement levels distinguish normative standards, project targets, and
+advisory values. Analysis evidence records its engine, provenance, result type,
+warnings, and limitations. Visual checks still use scene metadata; no automatic
+pixel-semantic image interpretation is claimed.
+
+This adds no separate user-approval workflow: the user's task instruction is
+the task direction. The existing `BLENDER_ALLOW_PYTHON_EXEC` host setting
+remains a runtime security control, not an agent approval step.
+
+
+---
+
 ## License
 Open source under the MIT License.
+
+
+---
+
+## Architectural AI Agent Layers (feature branch)
+
+The MCP server provides architectural-agent tools across scene intelligence, modeling, procedural design, visual readiness, rendering, planning, workflow tracking, and validation:
+
+| Layer | MCP entry points | Current scope |
+|---|---|---|
+| Scene Intelligence | `blender_scene_intelligence` | Collections, parent hierarchy, world bounds, dimensions, modifiers, materials and mesh statistics |
+| Architectural Modeling | `blender_architectural_create` | Walls, floors, columns, beams, roof slabs, ramps, stairs, facade fins, window/door assemblies, railings, furniture, and semantic space tags |
+| Procedural Design | `blender_procedural_array`, `blender_geometry_nodes_array` | Non-destructive Array modifier and Geometry Nodes Mesh Line instancing |
+| Visual Intelligence | `blender_visual_intelligence` | Camera, lights, render settings and missing-material readiness checks |
+| Rendering Intelligence | `blender_rendering_setup` | Starter architectural camera and three-point area-light rig |
+| Validation & QA | `blender_validate_scene`, `blender_validate_architecture` | Geometry checks plus evidence-based checks for tagged spaces, floor areas, circulation widths and adjacency proxies |
+
+These are initial functional tools, not a claim of a complete autonomous architectural designer. The modeling tool creates clean block-out geometry; it does not replace a detailed BIM authoring workflow. Visual Intelligence currently evaluates scene metadata and does not semantically interpret rendered pixels. Validation reports issues but does not silently repair or overwrite geometry.
+
+### Security and bridge entry points
+
+- `blender_mcp/blender_bridge.py` is the maintained bridge implementation.
+- The root-level `blender_bridge.py` is now a compatibility entry point to that implementation; the duplicate legacy server has been removed.
+- The root-level `blender_client.py` re-exports the maintained package client.
+- The old embedded HTTP server in the companion add-on was unauthenticated and allowed arbitrary Python execution. It has been disabled. The add-on now provides setup guidance only.
+- Arbitrary Python execution remains disabled by default. Because the current client routes modeling and rendering mutations through the execution endpoint, those tools require explicit opt-in with `BLENDER_ALLOW_PYTHON_EXEC=true` on a trusted local Blender host. Do not expose this endpoint to untrusted networks. For remote use, deploy an authenticated encrypted tunnel/proxy as described in the security section above.
+
+### Verification status
+
+The MCP registration test has been updated for the expanded tool set. Unit and live Blender integration tests must still be run in a Python environment with the declared dependencies and a supported Blender installation. A successful GitHub write is not evidence that Blender runtime execution passed.
