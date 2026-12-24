@@ -272,6 +272,12 @@ while globals().get('SERVER_RUNNING', True):
         assert "objects" in scene
         assert scene.get("is_main_thread") is True
 
+        # The fixed read-only validation endpoint must remain available in secure mode.
+        validation = client.validate_scene()
+        assert validation.get("success") is True
+        assert validation.get("read_only") is True
+        assert validation.get("is_main_thread") is True
+
         # Verify execute_python is blocked with 403 Forbidden before evaluation
         res = client.execute_python("import os; result = os.name")
         assert res.get("success") is False
