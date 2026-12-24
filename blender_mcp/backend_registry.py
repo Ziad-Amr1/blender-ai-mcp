@@ -198,7 +198,7 @@ def build_capabilities(
             tools=(),
             prerequisites=("Use the interactive DIALux workflow and return its exported native report.",),
             limitations=(
-                "No supported public automation API was established in the reviewed DIALux project audit.",
+                "A supported public automation API has not been established in the reviewed DIALux project audit.",
                 "The reviewed UI Automation path is version-specific and must be verified on the target installation.",
                 "Do not use private reflection or undocumented internal interfaces as an integration shortcut.",
             ),
