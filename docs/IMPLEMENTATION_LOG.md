@@ -74,3 +74,28 @@
 - Visual QA remains metadata-based; pixel-semantic rendering review is not
   claimed as automated.
 - Real Blender/Sculta runtime tests were not added or run in this scope.
+
+
+## 2026-12-24 — Building levels and alternative comparison
+
+### Added
+
+- Building-level records with elevations and floor-to-floor heights.
+- Typed requirement targets in the architectural brief; normative requirements
+  require a source reference.
+- Numeric alternative comparison with maximize/minimize/target criteria,
+  weights, target tolerances, per-criterion breakdowns, and incomplete-data
+  reporting.
+- Architectural plan now includes alternative development, comparison, and
+  design-direction selection stages.
+- Architectural modeling can tag circulation origin, destination, and clear
+  width so QA can evaluate explicit route requirements.
+- Floor-footprint QA prefers world bounds over unrotated local dimensions.
+
+### Boundaries
+
+- The host AI model proposes alternatives and supplies metrics; the comparator
+  does not create or visually judge those alternatives.
+- Relative maximize/minimize scores depend on the alternatives being compared.
+- Pixel-semantic render evaluation and multi-step Blender rollback remain
+  future work.

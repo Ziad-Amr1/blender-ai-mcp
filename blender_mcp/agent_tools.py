@@ -53,6 +53,9 @@ def register_agent_tools(mcp, client):
         space_id: Annotated[str, Field(description="Optional program space ID for architectural QA tagging.")]="",
         level: Annotated[str, Field(description="Building level/storey tag.")]="Ground",
         role: Annotated[str, Field(description="Optional semantic role; defaults to the element type or space_floor for floor elements.")]="",
+        circulation_from: Annotated[str, Field(description="Optional origin space_id when this object represents a circulation route.")]="",
+        circulation_to: Annotated[str, Field(description="Optional destination space_id when this object represents a circulation route.")]="",
+        clear_width_m: Annotated[float, Field(description="Optional measured clear circulation width in meters; zero means not supplied.", ge=0.0, le=100.0)]=0.0,
     ) -> Dict[str, Any]:
         if element not in {"wall", "floor", "column", "beam", "roof", "ramp", "stairs", "facade_fins", "window_assembly", "door_assembly", "railing", "furniture"}:
             return {"success": False, "error": "Unsupported element type."}
@@ -63,6 +66,10 @@ def register_agent_tools(mcp, client):
             or any(not math.isfinite(float(v)) for v in location)
         ):
             return {"success": False, "error": "dimensions must contain three positive finite values and location must contain three finite values."}
+        if bool(circulation_from) != bool(circulation_to):
+            return {"success": False, "error": "circulation_from and circulation_to must be supplied together."}
+        if not math.isfinite(float(clear_width_m)):
+            return {"success": False, "error": "clear_width_m must be finite."}
         d = [float(v) for v in dimensions]
         loc = [float(v) for v in location]
         code = f'''
@@ -149,6 +156,11 @@ for ob in created:
     ob["ai_level"] = {json.dumps(level)}
     if {json.dumps(space_id)}:
         ob["ai_space_id"] = {json.dumps(space_id)}
+    if {json.dumps(circulation_from)} and {json.dumps(circulation_to)}:
+        ob["ai_circulation_from"] = {json.dumps(circulation_from)}
+        ob["ai_circulation_to"] = {json.dumps(circulation_to)}
+    if {float(clear_width_m)!r} > 0:
+        ob["ai_clear_width_m"] = {float(clear_width_m)!r}
 result = {{"success": True, "element": kind, "created": [o.name for o in created],
           "count": len(created), "units": "meters",
           "metadata": {{"space_id": {json.dumps(space_id)} or None, "level": {json.dumps(level)}, "role": semantic_role}}}}

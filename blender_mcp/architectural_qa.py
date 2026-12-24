@@ -153,6 +153,14 @@ def validate_architecture(brief_data: dict[str, Any], scene_snapshot: dict[str, 
 
 
 def _footprint_area(obj: dict[str, Any]) -> float | None:
+    bounds = obj.get("world_bounds")
+    if isinstance(bounds, dict):
+        minimum, maximum = bounds.get("min"), bounds.get("max")
+        if isinstance(minimum, (list, tuple)) and isinstance(maximum, (list, tuple)) and len(minimum) >= 2 and len(maximum) >= 2:
+            try:
+                return abs((float(maximum[0]) - float(minimum[0])) * (float(maximum[1]) - float(minimum[1])))
+            except (TypeError, ValueError):
+                return None
     dimensions = obj.get("dimensions")
     if not isinstance(dimensions, (list, tuple)) or len(dimensions) < 2:
         return None

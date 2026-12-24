@@ -174,7 +174,7 @@ v                                     v
 
 ## Exposed MCP Tools
 
-The server exposes 29 tools with full MCP `ToolAnnotations` metadata:
+The server exposes 30 tools with full MCP `ToolAnnotations` metadata:
 
 | Tool Name | Type | Annotations | Description |
 | :--- | :--- | :--- | :--- |
@@ -214,8 +214,8 @@ Sculta remains an optional external process. The projects retain separate source
 
 The server exposes a structured architectural workflow:
 
-- **blender_plan_architectural_task** validates a normalized project brief,
-  creates a staged task plan, and persists its first checkpoint.
+- **blender_plan_architectural_task** validates a normalized brief including building levels and typed requirements, creates a staged task plan, and persists its first checkpoint.
+- **blender_compare_design_alternatives** ranks two or more proposed alternatives using explicit numeric criteria, weights, and measured or clearly labeled estimated values. Missing metrics are not guessed.
 - **blender_validate_architecture** compares explicit brief requirements with
   tagged Blender scene objects.
 - **blender_get_workflow_checkpoint** retrieves saved task context and progress.
@@ -236,14 +236,15 @@ choose Blender-native tools or the optional Sculta-to-Blender geometry handoff.
 It does not connect to or launch other desktop applications.
 
 The architectural workflow now accepts a normalized brief (project, site,
-users, spaces, adjacency, circulation, constraints, and design intent), checks
-completeness, and creates a staged modeling/QA/render plan. The plan is persisted
+building levels, users, spaces, adjacency, circulation, typed requirements,
+constraints, and design intent), checks completeness, and creates a staged
+alternatives/comparison/modeling/QA/render plan. The plan is persisted
 as a JSON workflow checkpoint under `BLENDER_WORKFLOW_DIR` (default:
 `~/.blender-ai-mcp/workflows`). Use `blender_get_workflow_checkpoint` and
 `blender_update_workflow_checkpoint` to resume and record progress.
 
-Architectural geometry can be tagged with `space_id`, `level`, and semantic
-roles. Scene inspection now returns world dimensions, world bounds, and
+Architectural geometry can be tagged with `space_id`, `level`, semantic
+roles, and optional circulation origin/destination/clear-width values. Scene inspection now returns world dimensions, world bounds, and
 `ai_*` custom properties. `blender_validate_architecture` checks tagged space
 presence and floor areas, verifies explicitly tagged circulation widths, and
 reports adjacency center-distance proxies without pretending those proxies

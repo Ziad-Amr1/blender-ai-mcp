@@ -46,16 +46,19 @@ Keep the agent's understanding, task planning, scene operations, validation, and
       spaces, occupants, adjacency, circulation, constraints, levels, and units.
 - [x] Add requirement completeness checks before geometry generation.
 - [x] Add semantic object IDs and metadata to generated scene elements.
+- [x] Add explicit circulation origin/destination and clear-width tags to modeled route objects.
 - [ ] Separate architectural rule checks from geometry-kernel checks.
-- [ ] Generate multiple design alternatives and compare explicit criteria.
-- [ ] Ground standards-based dimensions in traceable sources; never treat a
-      mesh-validity report as proof of code compliance.
+- [x] Add a staged alternative-generation and selection step to the architectural plan.
+- [x] Compare two or more supplied alternatives using explicit numeric criteria, weights, target tolerances, and evidence completeness.
+- [x] Ground normative requirement targets in traceable references; never treat a mesh-validity report as proof of code compliance.
+- [ ] Add geometry-derived metrics for more design criteria after semantic evidence coverage expands.
 
 ## Phase 4 — Agent workflow quality
 
 - [x] Add compact task checkpoints and bounded recent tool-result evidence.
 - [x] Keep task decisions, constraints, blockers, and next action serializable.
 - [x] Distinguish normative requirements, project targets, and advisory values.
+- [x] Add building-level metadata and typed requirement targets to the brief.
 - [x] Record analysis engine, provenance, result kind, warnings, and limitations.
 - [x] Define an agent-facing structured brief and staged planning contract for natural-language requests.
 - [x] Persist workflow checkpoints as bounded atomic JSON records.

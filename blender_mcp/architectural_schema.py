@@ -1,14 +1,28 @@
-"""Normalized architectural brief schema and validation helpers.
-
-The schema is intentionally application-neutral data owned by Blender AI MCP.
-It records design intent and measurable requirements without pretending that
-missing architectural information can be inferred from geometry.
-"""
+"""Normalized architectural brief schema and validation helpers."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 import math
 from typing import Any
+
+from .domain_contracts import RequirementTarget
+
+
+@dataclass(frozen=True)
+class BuildingLevel:
+    level_id: str
+    name: str
+    elevation_m: float
+    floor_to_floor_m: float | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "BuildingLevel":
+        return cls(
+            level_id=str(data.get("level_id", "")).strip(),
+            name=str(data.get("name", "")).strip(),
+            elevation_m=_finite_number(data.get("elevation_m", 0), "level elevation"),
+            floor_to_floor_m=_optional_positive(data.get("floor_to_floor_m"), "floor_to_floor_m"),
+        )
 
 
 @dataclass(frozen=True)
@@ -79,9 +93,11 @@ class ArchitecturalBrief:
     site_dimensions_m: tuple[float, float] | None = None
     orientation: str = ""
     users: tuple[str, ...] = ()
+    levels: tuple[BuildingLevel, ...] = ()
     spaces: tuple[SpaceRequirement, ...] = ()
     adjacencies: tuple[AdjacencyRequirement, ...] = ()
     circulation: tuple[CirculationRequirement, ...] = ()
+    requirements: tuple[RequirementTarget, ...] = ()
     constraints: dict[str, Any] = field(default_factory=dict)
     design_intent: tuple[str, ...] = ()
     existing_scene: bool = True
@@ -102,6 +118,18 @@ class ArchitecturalBrief:
                 _positive(site_dimensions[0], "site width"),
                 _positive(site_dimensions[1], "site depth"),
             )
+
+        levels_raw = data.get("levels", [])
+        if not isinstance(levels_raw, list):
+            raise ValueError("levels must be a list")
+        levels = tuple(BuildingLevel.from_dict(item) for item in levels_raw)
+        level_ids = [item.level_id for item in levels]
+        if any(not item for item in level_ids) or len(level_ids) != len(set(level_ids)):
+            raise ValueError("every building level needs a unique non-empty level_id")
+        level_names = [item.name for item in levels]
+        if any(not item for item in level_names):
+            raise ValueError("every building level needs a non-empty name")
+
         spaces_raw = data.get("spaces", [])
         if not isinstance(spaces_raw, list):
             raise ValueError("spaces must be a list")
@@ -112,9 +140,30 @@ class ArchitecturalBrief:
         names = [space.name for space in spaces]
         if any(not item for item in names):
             raise ValueError("every space needs a non-empty name")
+        if levels:
+            valid_levels = set(level_ids) | set(level_names)
+            unknown_levels = [space.level for space in spaces if space.level not in valid_levels]
+            if unknown_levels:
+                raise ValueError("spaces reference unknown building levels: " + ", ".join(unknown_levels))
+
         known = set(ids)
-        adjacencies = tuple(AdjacencyRequirement.from_dict(item) for item in data.get("adjacencies", []))
-        circulation = tuple(CirculationRequirement.from_dict(item) for item in data.get("circulation", []))
+        adjacencies_raw = data.get("adjacencies", [])
+        circulation_raw = data.get("circulation", [])
+        requirements_raw = data.get("requirements", [])
+        if not isinstance(adjacencies_raw, list) or not isinstance(circulation_raw, list) or not isinstance(requirements_raw, list):
+            raise ValueError("adjacencies, circulation, and requirements must be lists")
+        adjacencies = tuple(AdjacencyRequirement.from_dict(item) for item in adjacencies_raw)
+        circulation = tuple(CirculationRequirement.from_dict(item) for item in circulation_raw)
+        requirements = tuple(
+            RequirementTarget(
+                metric=str(item.get("metric", "")).strip(),
+                value=float(item.get("value")),
+                unit=str(item.get("unit", "")).strip(),
+                level=str(item.get("level", "project-target")),
+                reference=item.get("reference"),
+            )
+            for item in requirements_raw
+        )
         for relation in adjacencies:
             if not relation.space_a or not relation.space_b or relation.space_a == relation.space_b:
                 raise ValueError("adjacency must reference two different spaces")
@@ -123,6 +172,7 @@ class ArchitecturalBrief:
         for route in circulation:
             if route.origin not in known or route.destination not in known:
                 raise ValueError("circulation references an unknown space_id")
+
         constraints = data.get("constraints", {})
         if not isinstance(constraints, dict):
             raise ValueError("constraints must be a JSON object")
@@ -134,9 +184,11 @@ class ArchitecturalBrief:
             site_dimensions_m=dimensions_tuple,
             orientation=str(data.get("orientation", "")).strip(),
             users=tuple(_string_list(data.get("users", []), "users")),
+            levels=levels,
             spaces=spaces,
             adjacencies=adjacencies,
             circulation=circulation,
+            requirements=requirements,
             constraints=constraints,
             design_intent=tuple(_string_list(data.get("design_intent", []), "design_intent")),
             existing_scene=bool(data.get("existing_scene", True)),
@@ -166,18 +218,27 @@ class ArchitecturalBrief:
         return {
             "complete": not missing,
             "missing_information": missing,
+            "level_count": len(self.levels),
             "space_count": len(self.spaces),
             "adjacency_count": len(self.adjacencies),
             "circulation_requirement_count": len(self.circulation),
+            "quantitative_requirement_count": len(self.requirements),
         }
 
 
-def _positive(value: Any, label: str) -> float:
+def _finite_number(value: Any, label: str) -> float:
     try:
         number = float(value)
     except (TypeError, ValueError):
-        raise ValueError(f"{label} must be a positive number") from None
-    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"{label} must be a finite number") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{label} must be a finite number")
+    return number
+
+
+def _positive(value: Any, label: str) -> float:
+    number = _finite_number(value, label)
+    if number <= 0:
         raise ValueError(f"{label} must be a positive finite number")
     return number
 

@@ -60,3 +60,45 @@ def test_incomplete_brief_reports_missing_information():
     completeness = brief.completeness()
     assert completeness["complete"] is False
     assert "spaces" in completeness["missing_information"]
+
+
+
+def test_building_levels_and_space_level_references_are_validated():
+    data = base_brief()
+    data["levels"] = [
+        {"level_id": "L0", "name": "Ground", "elevation_m": 0, "floor_to_floor_m": 4.2},
+        {"level_id": "L1", "name": "First", "elevation_m": 4.2, "floor_to_floor_m": 3.6},
+    ]
+    data["spaces"][0]["level"] = "L0"
+    brief = ArchitecturalBrief.from_dict(data)
+    assert len(brief.levels) == 2
+    assert brief.spaces[0].level == "L0"
+    assert brief.completeness()["level_count"] == 2
+
+
+def test_unknown_space_level_is_rejected_when_levels_are_declared():
+    data = base_brief()
+    data["levels"] = [{"level_id": "L0", "name": "Ground", "elevation_m": 0}]
+    data["spaces"][0]["level"] = "Roof"
+    with pytest.raises(ValueError, match="unknown building levels"):
+        ArchitecturalBrief.from_dict(data)
+
+
+def test_normative_requirement_requires_reference():
+    data = base_brief()
+    data["requirements"] = [{"metric": "corridor_width", "value": 1.8, "unit": "m", "level": "normative"}]
+    with pytest.raises(ValueError, match="reference"):
+        ArchitecturalBrief.from_dict(data)
+
+
+def test_requirement_levels_and_references_are_preserved():
+    data = base_brief()
+    data["requirements"] = [
+        {"metric": "corridor_width", "value": 1.8, "unit": "m", "level": "normative", "reference": "Project code schedule"},
+        {"metric": "lobby_area", "value": 80, "unit": "m2", "level": "project-target"},
+    ]
+    brief = ArchitecturalBrief.from_dict(data)
+    assert brief.requirements[0].level == "normative"
+    assert brief.requirements[0].reference == "Project code schedule"
+    assert brief.requirements[1].level == "project-target"
+    assert brief.completeness()["quantitative_requirement_count"] == 2

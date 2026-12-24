@@ -80,6 +80,10 @@
 | Workflow context | Multiple progress updates are recorded | Checkpoint is atomically persisted and history remains bounded |
 | Requirement contract | Normative, project-target, advisory inputs | Levels remain distinct; normative values require a reference |
 | Evidence contract | Native and external estimates | Provenance and limitations remain explicit |
+| Building levels | Spaces reference known level IDs/names | Unknown level references are rejected |
+| Normative requirements | Normative target has source reference | Missing reference is rejected |
+| Alternative comparison | Two or more alternatives with complete numeric metrics | Weighted rank and per-criterion breakdown returned |
+| Incomplete alternatives | Required metrics absent | Missing metrics reported; no unsupported score is invented |
 
 Every planner result must set execution_performed=false. Tool execution happens
 only when the agent invokes the suggested Blender MCP tool as a separate step.

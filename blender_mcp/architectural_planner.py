@@ -21,7 +21,7 @@ def build_architectural_plan(brief_data: dict[str, Any]) -> dict[str, Any]:
         {
             "step_id": "confirm_brief",
             "stage": "requirements",
-            "objective": "Review the normalized project, site, users, spaces, adjacency, circulation, and design-intent data.",
+            "objective": "Review the normalized project, site, building levels, users, spaces, adjacency, circulation, measurable requirements, and design intent data.",
             "tool": None,
             "execution": "agent_reasoning",
         },
@@ -37,6 +37,29 @@ def build_architectural_plan(brief_data: dict[str, Any]) -> dict[str, Any]:
         })
     else:
         steps.extend([
+            {
+                "step_id": "develop_design_alternatives",
+                "stage": "design_exploration",
+                "objective": "Develop at least two distinct, brief-compliant design alternatives. State assumptions and calculate the same explicit metrics for every alternative; do not invent measurements.",
+                "tool": None,
+                "execution": "agent_reasoning",
+                "expected_alternatives": 2,
+            },
+            {
+                "step_id": "compare_design_alternatives",
+                "stage": "design_evaluation",
+                "objective": "Rank alternatives using explicit metrics, criterion directions, target tolerances, weights, and measured or clearly identified estimated values.",
+                "tool": "blender_compare_design_alternatives",
+                "execution": "agent_tool_call",
+                "required_evidence": ["criteria", "metric values", "weights", "missing-data report"],
+            },
+            {
+                "step_id": "select_design_direction",
+                "stage": "design_decision",
+                "objective": "Select a direction using the numeric comparison plus qualitative architectural reasoning; document trade-offs and uncertainty.",
+                "tool": None,
+                "execution": "agent_reasoning",
+            },
             {
                 "step_id": "create_architectural_geometry",
                 "stage": "modeling",

@@ -8,6 +8,7 @@ from pydantic import Field
 from .architectural_planner import build_architectural_plan
 from .architectural_qa import validate_architecture
 from .architectural_schema import ArchitecturalBrief
+from .alternative_evaluator import compare_design_alternatives
 from .workflow_store import WorkflowStore
 
 
@@ -53,6 +54,31 @@ def register_architectural_agent_tools(mcp, blender_client) -> None:
             }
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
             return {"success": False, "error": f"Architectural brief validation failed: {exc}"}
+
+
+    @mcp.tool(
+        name="blender_compare_design_alternatives",
+        description=(
+            "Compare two or more proposed architectural alternatives using explicitly supplied numeric metrics, "
+            "weights, maximize/minimize directions, or target/tolerance criteria. Missing metrics are not guessed. "
+            "This tool ranks supplied measurements only; it does not judge aesthetics, code compliance, structure, or context."
+        ),
+        annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    )
+    async def blender_compare_design_alternatives(
+        comparison_json: Annotated[
+            str,
+            Field(description=(
+                "JSON object with criteria[{metric,direction,weight,target,tolerance}] and alternatives"
+                "[{alternative_id,name,metrics,notes}]. Direction is maximize, minimize, or target. "
+                "Target criteria require target and tolerance."
+            ), min_length=2, max_length=100000),
+        ],
+    ) -> Dict[str, Any]:
+        try:
+            return compare_design_alternatives(json.loads(comparison_json))
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            return {"success": False, "error": f"Alternative comparison failed: {exc}"}
 
     @mcp.tool(
         name="blender_validate_architecture",

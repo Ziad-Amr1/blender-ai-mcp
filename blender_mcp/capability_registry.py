@@ -211,7 +211,7 @@ def build_capabilities(
             title="Validate a structured brief and create a staged architectural workflow",
             status="ready",
             mutability="planning",
-            tools=("blender_plan_architectural_task", "blender_get_workflow_checkpoint", "blender_update_workflow_checkpoint"),
+            tools=("blender_plan_architectural_task", "blender_compare_design_alternatives", "blender_get_workflow_checkpoint", "blender_update_workflow_checkpoint"),
             limitations=(
                 "The planner validates structured requirements and creates a task sequence; it does not independently design or rank architectural alternatives.",
                 "Natural-language interpretation is performed by the host AI agent before the structured brief is submitted.",
