@@ -168,8 +168,12 @@ group_name=obj.name+"_GeometryNodes"
 ng=bpy.data.node_groups.get(group_name)
 if ng is None:
     ng=bpy.data.node_groups.new(group_name,"GeometryNodeTree")
-    ng.interface.new_socket(name="Geometry",in_out="INPUT",socket_type="NodeSocketGeometry")
-    ng.interface.new_socket(name="Geometry",in_out="OUTPUT",socket_type="NodeSocketGeometry")
+    if hasattr(ng, "interface"):
+        ng.interface.new_socket(name="Geometry",in_out="INPUT",socket_type="NodeSocketGeometry")
+        ng.interface.new_socket(name="Geometry",in_out="OUTPUT",socket_type="NodeSocketGeometry")
+    else:
+        ng.inputs.new("NodeSocketGeometry", "Geometry")
+        ng.outputs.new("NodeSocketGeometry", "Geometry")
     nodes=ng.nodes; links=ng.links
     group_in=nodes.new("NodeGroupInput")
     group_out=nodes.new("NodeGroupOutput")
@@ -190,8 +194,8 @@ else:
 mod=next((m for m in obj.modifiers if m.type=="NODES" and m.node_group==ng),None)
 if mod is None: mod=obj.modifiers.new("AI_GeometryNodes_Array","NODES")
 mod.node_group=ng
-result={"success":True,"object":obj.name,"modifier":mod.name,"node_group":ng.name,
-        "count":{int(count)},"offset":{json.dumps([float(v) for v in offset])},"non_destructive":True}
+result={{"success":True,"object":obj.name,"modifier":mod.name,"node_group":ng.name,
+        "count":{int(count)},"offset":{json.dumps([float(v) for v in offset])},"non_destructive":True}}
 '''
         return execute(code)
 
