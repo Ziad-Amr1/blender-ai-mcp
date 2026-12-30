@@ -30,9 +30,28 @@ import json
 import queue
 import threading
 import traceback
+import math
 import hmac
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from typing import Optional
+
+if "__file__" in globals():
+    _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+    _REPO_ROOT = os.path.dirname(_THIS_DIR)
+    if _REPO_ROOT not in sys.path:
+        sys.path.insert(0, _REPO_ROOT)
+
+try:
+    from blender_mcp.blender_ops_executor import execute_structured_operation
+    from blender_mcp.file_transfer import FileTransferError, ManagedFileStore
+    from blender_mcp.operations.registry import get_default_registry
+    _STRUCTURED_OPS_AVAILABLE = True
+except ImportError:
+    execute_structured_operation = None
+    FileTransferError = ValueError
+    ManagedFileStore = None
+    get_default_registry = None
+    _STRUCTURED_OPS_AVAILABLE = False
 
 try:
     import bpy
@@ -55,6 +74,9 @@ HOST = os.environ.get("BLENDER_BRIDGE_HOST", DEFAULT_HOST)
 ALLOW_PYTHON_EXEC = os.environ.get("BLENDER_ALLOW_PYTHON_EXEC", "false").strip().lower() in ("true", "1", "yes")
 ALLOW_NON_LOOPBACK = os.environ.get("BLENDER_BRIDGE_ALLOW_NON_LOOPBACK", "false").strip().lower() in ("true", "1", "yes")
 AUTH_TOKEN = os.environ.get("BLENDER_BRIDGE_AUTH_TOKEN", "").strip() or None
+MAX_BODY_BYTES = int(os.environ.get("BLENDER_BRIDGE_MAX_BODY_BYTES", str(10 * 1024 * 1024)))
+MAX_QUEUE_SIZE = int(os.environ.get("BLENDER_BRIDGE_MAX_QUEUE_SIZE", "64"))
+CORS_ORIGIN = os.environ.get("BLENDER_BRIDGE_CORS_ORIGIN", "").strip()
 
 
 def check_host_binding_security(host: str, token: Optional[str], allow_non_loopback: bool) -> None:
@@ -93,8 +115,9 @@ if "BRIDGE_SERVER" in globals() and globals()["BRIDGE_SERVER"]:
     except Exception as e:
         print(f"[Blender Bridge] Warning closing previous instance: {e}")
 
-TASK_QUEUE = queue.Queue()
+TASK_QUEUE = queue.Queue(maxsize=MAX_QUEUE_SIZE)
 SERVER_RUNNING = True
+FILE_STORE = ManagedFileStore() if ManagedFileStore is not None else None
 
 
 def process_queue():
@@ -197,9 +220,55 @@ class BridgeHandler(BaseHTTPRequestHandler):
     """
 
     def _send_cors_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        origin = (self.headers.get("Origin") or "").strip()
+        if CORS_ORIGIN:
+            self.send_header("Access-Control-Allow-Origin", CORS_ORIGIN)
+        elif origin.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]")):
+            self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Bridge-Token")
+
+    def _send_json(self, status_code: int, payload: dict):
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json")
+        self._send_cors_headers()
+        self.end_headers()
+        self.wfile.write(json.dumps(payload).encode("utf-8"))
+
+    def _read_json_body(self):
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype and ctype != "application/json":
+            self._send_json(415, {"error": f"Unsupported Content-Type '{ctype}'. Expected 'application/json'."})
+            return None
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self._send_json(400, {"error": "Invalid Content-Length header."})
+            return None
+        if content_length < 0:
+            self._send_json(400, {"error": "Negative Content-Length header."})
+            return None
+        if content_length > MAX_BODY_BYTES:
+            self._send_json(413, {"error": f"Request body exceeds maximum allowed size ({MAX_BODY_BYTES} bytes)."})
+            return None
+        raw = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else "{}"
+        try:
+            data = json.loads(raw)
+        except Exception as e:
+            self._send_json(400, {"error": f"Invalid JSON payload: {e}"})
+            return None
+        if not isinstance(data, dict):
+            self._send_json(400, {"error": "JSON body must be an object."})
+            return None
+        return data
+
+    def _enqueue_or_503(self, task: dict) -> bool:
+        try:
+            TASK_QUEUE.put_nowait(task)
+            return True
+        except queue.Full:
+            self._send_json(503, {"error": f"Blender bridge task queue is full (max {MAX_QUEUE_SIZE})."})
+            return False
 
     def _is_authorized(self) -> bool:
         if not AUTH_TOKEN:
@@ -231,7 +300,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_unauthorized()
             return
 
-        if self.path in ("/", "/ping", "/status"):
+        if self.path in ("/", "/ping", "/status", "/health"):
             event = threading.Event()
             result_container = {}
 
@@ -250,6 +319,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
                 return {
                     "status": "connected",
+                    "python_exec_enabled": ALLOW_PYTHON_EXEC,
+                    "structured_operations_enabled": _STRUCTURED_OPS_AVAILABLE,
+                    "structured_operations_count": len(get_default_registry().list_operations()) if _STRUCTURED_OPS_AVAILABLE else 0,
                     "blender_version": bpy.app.version_string,
                     "filepath": bpy.data.filepath or "Untitled.blend",
                     "mode": mode,
@@ -260,11 +332,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     "total_meshes": len(bpy.data.meshes),
                 }
 
-            TASK_QUEUE.put({
+            if not self._enqueue_or_503({
                 "func": get_status_data,
                 "result_container": result_container,
                 "event": event,
-            })
+            }):
+                return
             finished = event.wait(timeout=10.0)
             if not finished or not result_container.get("success"):
                 self.send_response(504 if not finished else 500)
@@ -287,20 +360,42 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps(payload).encode("utf-8"))
 
-        elif self.path == "/inspect":
+        elif self.path in ("/inspect", "/scene"):
             event = threading.Event()
             result_container = {}
 
             def get_inspect_data():
                 objs = []
+                from mathutils import Vector
                 for o in bpy.data.objects:
+                    world_corners = [o.matrix_world @ Vector(corner) for corner in o.bound_box] if o.bound_box else []
+                    world_bounds = None
+                    if world_corners:
+                        world_bounds = {
+                            "min": [round(min(point[i] for point in world_corners), 4) for i in range(3)],
+                            "max": [round(max(point[i] for point in world_corners), 4) for i in range(3)],
+                        }
+                    custom_properties = {}
+                    for key in o.keys():
+                        if not str(key).startswith("ai_"):
+                            continue
+                        value = o.get(key)
+                        if isinstance(value, (str, int, float, bool)):
+                            custom_properties[str(key)] = value
+                        elif isinstance(value, (list, tuple)):
+                            custom_properties[str(key)] = list(value)
                     objs.append({
                         "name": o.name,
                         "type": o.type,
                         "location": [round(v, 4) for v in o.location],
+                        "dimensions": [round(v, 4) for v in o.dimensions],
+                        "world_bounds": world_bounds,
                         "scale": [round(v, 4) for v in o.scale],
                         "rotation_euler": [round(v, 4) for v in o.rotation_euler],
                         "visible": o.visible_get(),
+                        "parent": o.parent.name if o.parent else None,
+                        "collections": [collection.name for collection in o.users_collection],
+                        "custom_properties": custom_properties,
                         "modifiers": [m.name + ' (' + m.type + ')' for m in o.modifiers],
                         "vertex_count": len(o.data.vertices) if o.type == 'MESH' and o.data else 0,
                         "polygon_count": len(o.data.polygons) if o.type == 'MESH' and o.data else 0,
@@ -324,11 +419,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     "mode": getattr(bpy.context, "mode", "UNKNOWN")
                 }
 
-            TASK_QUEUE.put({
+            if not self._enqueue_or_503({
                 "func": get_inspect_data,
                 "result_container": result_container,
                 "event": event,
-            })
+            }):
+                return
             finished = event.wait(timeout=15.0)
             if not finished or not result_container.get("success"):
                 self.send_response(504 if not finished else 500)
@@ -351,80 +447,258 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps(payload).encode("utf-8"))
 
+        elif self.path == "/validate":
+            event = threading.Event()
+            result_container = {}
+
+            def validate_scene_data():
+                issues = []
+                mesh_report = []
+                for obj in bpy.context.scene.objects:
+                    if obj.type != "MESH" or obj.data is None:
+                        continue
+                    bm = bmesh.new()
+                    try:
+                        bm.from_mesh(obj.data)
+                        non_manifold = sum(1 for edge in bm.edges if not edge.is_manifold)
+                        zero_area = sum(1 for face in bm.faces if face.calc_area() <= 1e-10)
+                    finally:
+                        bm.free()
+                    missing_material = not obj.data.materials or all(mat is None for mat in obj.data.materials)
+                    unapplied_scale = any(abs(value - 1.0) > 1e-4 for value in obj.scale)
+                    mesh_report.append({
+                        "object": obj.name,
+                        "vertices": len(obj.data.vertices),
+                        "faces": len(obj.data.polygons),
+                        "non_manifold_edges": non_manifold,
+                        "zero_area_faces": zero_area,
+                        "missing_material": missing_material,
+                        "unapplied_scale": unapplied_scale,
+                    })
+                    if non_manifold:
+                        issues.append({"object": obj.name, "severity": "warning", "issue": f"{non_manifold} non-manifold edges"})
+                    if zero_area:
+                        issues.append({"object": obj.name, "severity": "error", "issue": f"{zero_area} zero-area faces"})
+                    if missing_material:
+                        issues.append({"object": obj.name, "severity": "info", "issue": "No material assigned"})
+                    if unapplied_scale:
+                        issues.append({"object": obj.name, "severity": "info", "issue": "Object scale is not applied"})
+                if bpy.context.scene.camera is None:
+                    issues.append({"severity": "warning", "issue": "No active camera"})
+                if not any(obj.type == "LIGHT" and obj.visible_get() for obj in bpy.context.scene.objects):
+                    issues.append({"severity": "warning", "issue": "No visible lights"})
+                return {
+                    "success": True,
+                    "mesh_count": len(mesh_report),
+                    "issue_count": len(issues),
+                    "issues": issues,
+                    "meshes": mesh_report,
+                    "read_only": True,
+                }
+
+            if not self._enqueue_or_503({"func": validate_scene_data, "result_container": result_container, "event": event}):
+                return
+            finished = event.wait(timeout=20.0)
+            if not finished or not result_container.get("success"):
+                self.send_response(504 if not finished else 500)
+                self.send_header("Content-Type", "application/json")
+                self._send_cors_headers()
+                self.end_headers()
+                error = result_container.get("error") or "Scene validation timed out"
+                self.wfile.write(json.dumps({"error": error}).encode("utf-8"))
+                return
+            payload = result_container.get("result", {})
+            payload["executed_on_thread"] = result_container.get("executed_on_thread")
+            payload["is_main_thread"] = result_container.get("is_main_thread")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(json.dumps(payload).encode("utf-8"))
+
+        elif self.path == "/operations":
+            if not _STRUCTURED_OPS_AVAILABLE or get_default_registry is None:
+                self._send_json(503, {"error": "Structured operations subsystem unavailable in standalone mode."})
+                return
+            self._send_json(200, {
+                "operations": get_default_registry().list_operations(),
+                "structured_operations_enabled": True,
+                "python_exec_enabled": ALLOW_PYTHON_EXEC,
+            })
+            return
+
+        elif self.path == "/files/list":
+            if FILE_STORE is None:
+                self._send_json(503, {"error": "File transfer subsystem unavailable in standalone mode."})
+                return
+            self._send_json(200, {"files": FILE_STORE.list_files()})
+            return
+
+        elif self.path.startswith("/files/download/"):
+            if FILE_STORE is None:
+                self._send_json(503, {"error": "File transfer subsystem unavailable in standalone mode."})
+                return
+            file_id = self.path[len("/files/download/"):].strip()
+            try:
+                self._send_json(200, FILE_STORE.read_base64(file_id))
+            except FileTransferError as exc:
+                code = 404 if exc.error_code == "NOT_FOUND" else 400
+                self._send_json(code, {"error": str(exc), "error_code": exc.error_code})
+            return
+
         else:
             self.send_response(404)
             self._send_cors_headers()
             self.end_headers()
+
+    def do_DELETE(self):
+        if not self._is_authorized():
+            self._send_unauthorized()
+            return
+        if self.path.startswith("/files/delete/"):
+            if FILE_STORE is None:
+                self._send_json(503, {"error": "File transfer subsystem unavailable in standalone mode."})
+                return
+            file_id = self.path[len("/files/delete/"):].strip()
+            deleted = FILE_STORE.delete_file(file_id)
+            if not deleted:
+                self._send_json(404, {"error": f"Managed file '{file_id}' not found."})
+                return
+            self._send_json(200, {"deleted": True, "file_id": file_id})
+            return
+        self._send_json(404, {"error": "Endpoint not found."})
 
     def do_POST(self):
         if not self._is_authorized():
             self._send_unauthorized()
             return
 
-        if self.path == "/execute":
-            # Security: verify execution is enabled BEFORE reading payload or queueing
-            if not ALLOW_PYTHON_EXEC:
-                self.send_response(403)
-                self.send_header("Content-Type", "application/json")
-                self._send_cors_headers()
-                self.end_headers()
-                self.wfile.write(json.dumps({
-                    "error": (
-                        "Arbitrary Python execution is disabled by default (BLENDER_ALLOW_PYTHON_EXEC=false). "
-                        "Explicit opt-in (BLENDER_ALLOW_PYTHON_EXEC=true) is required to run automation scripts."
-                    )
-                }).encode("utf-8"))
+        if self.path == "/operate":
+            if not _STRUCTURED_OPS_AVAILABLE or execute_structured_operation is None:
+                self._send_json(503, {"error": "Structured operations subsystem unavailable in standalone mode."})
                 return
-
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length).decode("utf-8")
+            data = self._read_json_body()
+            if data is None:
+                return
+            operation = data.get("operation")
+            params = data.get("params") or {}
+            op_id = data.get("op_id")
+            if not isinstance(operation, str) or not operation.strip():
+                self._send_json(400, {"error": "'operation' must be a non-empty string.", "error_code": "INVALID_OPERATION"})
+                return
             try:
-                data = json.loads(post_data)
-                code = data.get("code", "")
-            except Exception as e:
-                self.send_response(400)
-                self.send_header("Content-Type", "application/json")
-                self._send_cors_headers()
-                self.end_headers()
-                self.wfile.write(json.dumps({"error": f"Invalid JSON payload: {e}"}).encode("utf-8"))
+                timeout = float(data.get("timeout", 60.0))
+                if not math.isfinite(timeout) or timeout <= 0 or timeout > 600:
+                    raise ValueError("timeout out of range")
+            except (TypeError, ValueError):
+                self._send_json(400, {"error": "'timeout' must be a finite number in (0, 600]."})
                 return
 
             event = threading.Event()
             result_container = {}
-            TASK_QUEUE.put({
+
+            def run_op():
+                return execute_structured_operation(bpy, bmesh, operation.strip(), params, op_id=op_id)
+
+            if not self._enqueue_or_503({"func": run_op, "result_container": result_container, "event": event}):
+                return
+
+            if not event.wait(timeout=timeout):
+                self._send_json(504, {"error": f"Operation '{operation}' timed out after {timeout}s"})
+                return
+
+            if result_container.get("success") and isinstance(result_container.get("result"), dict):
+                op_payload = dict(result_container["result"])
+                op_payload["is_main_thread"] = result_container.get("is_main_thread")
+                op_payload["executed_on_thread"] = result_container.get("executed_on_thread")
+                op_payload["executed_on_thread_id"] = result_container.get("executed_on_thread_id")
+                op_payload["main_thread_id"] = result_container.get("main_thread_id")
+                self._send_json(200, op_payload)
+            else:
+                self._send_json(500, {
+                    "success": False,
+                    "operation": operation,
+                    "error": result_container.get("error", "Structured operation dispatch failed"),
+                })
+            return
+
+        if self.path == "/files/upload":
+            if FILE_STORE is None:
+                self._send_json(503, {"error": "File transfer subsystem unavailable in standalone mode."})
+                return
+            data = self._read_json_body()
+            if data is None:
+                return
+            try:
+                meta = FILE_STORE.store_base64(
+                    filename=data.get("filename", ""),
+                    content_b64=data.get("content_base64", ""),
+                    expected_sha256=data.get("sha256"),
+                )
+                self._send_json(200, meta)
+            except FileTransferError as exc:
+                status = 413 if exc.error_code == "FILE_TOO_LARGE" else 400
+                self._send_json(status, {"error": str(exc), "error_code": exc.error_code})
+            return
+
+        if self.path == "/execute":
+            # Security: verify execution is enabled BEFORE reading payload or queueing
+            if not ALLOW_PYTHON_EXEC:
+                self._send_json(403, {
+                    "error": (
+                        "Arbitrary Python execution is disabled by default (BLENDER_ALLOW_PYTHON_EXEC=false). "
+                        "Use structured operations (POST /operate) or set BLENDER_ALLOW_PYTHON_EXEC=true."
+                    )
+                })
+                return
+
+            data = self._read_json_body()
+            if data is None:
+                return
+            code = data.get("code", "")
+            if not isinstance(code, str):
+                self._send_json(400, {"error": "'code' must be a string."})
+                return
+
+            try:
+                timeout = float(data.get("timeout", 60.0))
+                if not math.isfinite(timeout) or timeout <= 0 or timeout > 600:
+                    raise ValueError("timeout out of range")
+            except (TypeError, ValueError):
+                self._send_json(400, {"error": "'timeout' must be a finite number in (0, 600]."})
+                return
+
+            event = threading.Event()
+            result_container = {}
+            if not self._enqueue_or_503({
                 "code": code,
                 "result_container": result_container,
                 "event": event,
-            })
-
-            timeout = float(data.get("timeout", 60.0))
-            finished = event.wait(timeout=timeout)
-            if not finished:
-                self.send_response(504)
-                self.send_header("Content-Type", "application/json")
-                self._send_cors_headers()
-                self.end_headers()
-                self.wfile.write(json.dumps({"error": f"Execution timed out on Blender main thread after {timeout}s"}).encode("utf-8"))
+            }):
                 return
 
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self._send_cors_headers()
-            self.end_headers()
-            self.wfile.write(json.dumps(result_container).encode("utf-8"))
+            finished = event.wait(timeout=timeout)
+            if not finished:
+                self._send_json(504, {"error": f"Execution timed out on Blender main thread after {timeout}s"})
+                return
 
-        else:
-            self.send_response(404)
-            self._send_cors_headers()
-            self.end_headers()
+            self._send_json(200, result_container)
+            return
+
+        self._send_json(404, {"error": "Endpoint not found."})
 
     def log_message(self, format, *args):
         # Silence routine HTTP request logs to keep terminal clean and avoid leaking headers/tokens
         pass
 
 
+class _ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 def start_server():
-    server = HTTPServer((HOST, PORT), BridgeHandler)
+    server = _ReusableThreadingHTTPServer((HOST, PORT), BridgeHandler)
     globals()["BRIDGE_SERVER"] = server
     print(f"[Blender Bridge] Listening on http://{HOST}:{PORT}")
     try:

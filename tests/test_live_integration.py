@@ -15,20 +15,18 @@ Tests:
 """
 
 import os
-import sys
 import time
-import shutil
 import tempfile
 import subprocess
 import pytest
-import requests
 
 from blender_mcp.blender_client import BlenderClient
+from blender_mcp.portability import discover_blender
 
-# Locate Blender executable
-DEFAULT_BLENDER_PATH = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
-BLENDER_PATH = os.environ.get("BLENDER_EXE", shutil.which("blender") or DEFAULT_BLENDER_PATH)
-BLENDER_AVAILABLE = os.path.isfile(BLENDER_PATH)
+# Locate Blender executable cross-platform (no hardcoded user paths)
+_DISCOVERED = discover_blender()
+BLENDER_PATH = os.environ.get("BLENDER_EXE") or _DISCOVERED.get("path") or ""
+BLENDER_AVAILABLE = bool(BLENDER_PATH and os.path.isfile(BLENDER_PATH))
 
 TEST_BRIDGE_PORT = 9899
 TEST_BRIDGE_URL = f"http://127.0.0.1:{TEST_BRIDGE_PORT}"
@@ -49,6 +47,8 @@ os.environ['BLENDER_BRIDGE_PORT'] = '{TEST_BRIDGE_PORT}'
 os.environ['BLENDER_BRIDGE_HOST'] = '127.0.0.1'
 os.environ['BLENDER_ALLOW_PYTHON_EXEC'] = 'true'
 
+import sys, os, time
+sys.path.insert(0, r'{repo_root}')
 with open(r'{bridge_script}', 'r', encoding='utf-8') as f:
     exec(f.read(), globals())
 
@@ -112,6 +112,7 @@ def test_live_bridge_connection_status(live_blender_bridge):
     """Test 1: Live socket connection handshake and Blender version."""
     status = live_blender_bridge.get_status()
     assert status.get("status") == "connected"
+    assert status.get("python_exec_enabled") is True
     assert status.get("blender_version") == "5.3.0"
     assert "active_object" in status
     assert status.get("executed_on_thread") == "MainThread"
@@ -231,6 +232,8 @@ import sys, os, time
 os.environ['BLENDER_BRIDGE_PORT'] = '{port}'
 os.environ['BLENDER_BRIDGE_HOST'] = '127.0.0.1'
 
+import sys, os, time
+sys.path.insert(0, r'{repo_root}')
 with open(r'{bridge_script}', 'r', encoding='utf-8') as f:
     exec(f.read(), globals())
 
@@ -264,6 +267,7 @@ while globals().get('SERVER_RUNNING', True):
         # Verify status works and executed on main thread
         st = client.get_status()
         assert st.get("status") == "connected"
+        assert st.get("python_exec_enabled") is False
         assert st.get("executed_on_thread") == "MainThread"
         assert st.get("is_main_thread") is True
 
@@ -271,6 +275,12 @@ while globals().get('SERVER_RUNNING', True):
         scene = client.inspect_scene()
         assert "objects" in scene
         assert scene.get("is_main_thread") is True
+
+        # The fixed read-only validation endpoint must remain available in secure mode.
+        validation = client.validate_scene()
+        assert validation.get("success") is True
+        assert validation.get("read_only") is True
+        assert validation.get("is_main_thread") is True
 
         # Verify execute_python is blocked with 403 Forbidden before evaluation
         res = client.execute_python("import os; result = os.name")
@@ -307,6 +317,8 @@ os.environ['BLENDER_BRIDGE_HOST'] = '127.0.0.1'
 os.environ['BLENDER_BRIDGE_AUTH_TOKEN'] = '{token}'
 os.environ['BLENDER_ALLOW_PYTHON_EXEC'] = 'true'
 
+import sys, os, time
+sys.path.insert(0, r'{repo_root}')
 with open(r'{bridge_script}', 'r', encoding='utf-8') as f:
     exec(f.read(), globals())
 

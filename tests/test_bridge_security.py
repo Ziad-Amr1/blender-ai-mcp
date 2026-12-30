@@ -13,7 +13,6 @@ Tests:
 """
 
 import os
-import queue
 import threading
 from unittest.mock import patch, MagicMock
 import pytest
@@ -25,7 +24,6 @@ from blender_mcp.blender_bridge import (
     ALLOW_PYTHON_EXEC,
     ALLOW_NON_LOOPBACK,
     TASK_QUEUE,
-    process_queue,
     stop_server
 )
 
