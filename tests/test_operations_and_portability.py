@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import math
 from unittest.mock import patch
 
 import pytest
@@ -52,6 +51,7 @@ def test_operation_registry_lists_core_operations():
         ("object.transform", {"name": "Cube", "location": [1.0, 2.0]}, "INVALID_VECTOR"),
         ("object.delete", {"names": []}, "INVALID_LIST"),
         ("geometry.boolean", {"target": "A", "cutter": "B", "operation": "XOR"}, "INVALID_ENUM"),
+        ("geometry.boolean", {"target": "A", "cutter": "B", "apply": False, "remove_cutter": True}, "INVALID_PAIR"),
         ("geometry.array", {"source": "A", "mode": "spiral"}, "INVALID_ENUM"),
         ("geometry.parametric_component", {"element": "wall", "name": "W1", "dimensions": [1.0, 0.0, 3.0]}, "INVALID_RANGE"),
         ("asset.export", {"filepath": "bad\x00path.stl"}, "INVALID_PATH"),
@@ -153,3 +153,24 @@ def test_portability_and_doctor_cli(tmp_path, capsys):
 def test_workflow_statuses_complete():
     for state in ("planned", "ready", "running", "completed", "failed", "blocked", "cancelled"):
         assert state in VALID_WORKFLOW_STATUSES
+
+
+def test_managed_file_store_concurrent_uploads(tmp_path):
+    """Concurrent uploads across worker threads must not corrupt ManagedFileStore index."""
+    import concurrent.futures
+
+    store = ManagedFileStore(root_dir=tmp_path, max_file_bytes=4096)
+
+    def _upload(idx: int):
+        raw = f"solid cube_{idx}\nendsolid cube_{idx}\n".encode("utf-8")
+        return store.store_bytes(f"cube_{idx}.stl", raw)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(_upload, range(24)))
+
+    ids = {r["file_id"] for r in results}
+    assert len(ids) == 24
+    assert len(store.list_files()) == 24
+    assert store.cleanup_all() == 24
+    assert store.list_files() == []
+

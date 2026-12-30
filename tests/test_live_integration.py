@@ -15,13 +15,10 @@ Tests:
 """
 
 import os
-import sys
 import time
-import shutil
 import tempfile
 import subprocess
 import pytest
-import requests
 
 from blender_mcp.blender_client import BlenderClient
 from blender_mcp.portability import discover_blender

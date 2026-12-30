@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -252,3 +251,39 @@ def test_native_render_export_and_file_transfer(secure_headless_blender):
     val = client.operate("render.validate_output", {"output_path": str(png_path)})
     assert val["success"] is True
     assert val["data"]["valid"] is True
+
+
+@pytest.mark.skipif(not BLENDER_AVAILABLE, reason="Blender executable not available")
+def test_parametric_ai_tags_match_architectural_qa_and_parent_restore(secure_headless_blender):
+    """Regression test for P1-01 (ai_* tag parity) and P2-01 (parent hierarchy restore)."""
+    client, _ = secure_headless_blender
+
+    # P1-01: parametric floor with space_id must emit ai_space_id & ai_role=space_floor
+    fl = client.operate(
+        "geometry.parametric_component",
+        {"element": "floor", "name": "LobbyFloor", "dimensions": [5.0, 4.0, 0.2], "location": [0.0, 20.0, 0.0], "space_id": "lobby"},
+    )
+    assert fl["success"] is True
+    inspected = client.inspect_scene(name_filter="LobbyFloor")
+    assert inspected["matched_count"] == 1
+    props = inspected["objects"][0]["custom_properties"]
+    assert props.get("ai_space_id") == "lobby"
+    assert props.get("ai_role") == "space_floor"
+    assert props.get("blender_ai_space_id") == "lobby"
+
+    # P2-01: snapshot restore must restore parent-child relationship
+    client.create_primitive("CUBE", name="ParentBox", location=(0.0, 40.0, 0.0), size=1.0)
+    client.create_primitive("CUBE", name="ChildBox", location=(2.0, 40.0, 0.0), size=0.5)
+    p_res = client.operate("object.parent", {"child": "ChildBox", "parent": "ParentBox"})
+    assert p_res["success"] is True
+
+    snap = client.operate("snapshot.create", {"label": "with_parent"})
+    snap_id = snap["data"]["snapshot_id"]
+
+    # Unparent, then restore snapshot
+    client.operate("object.parent", {"child": "ChildBox", "parent": None})
+    assert client.inspect_scene(name_filter="ChildBox")["objects"][0]["parent"] is None
+
+    client.operate("snapshot.restore", {"snapshot_id": snap_id})
+    assert client.inspect_scene(name_filter="ChildBox")["objects"][0]["parent"] == "ParentBox"
+

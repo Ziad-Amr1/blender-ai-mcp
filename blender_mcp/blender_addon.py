@@ -16,7 +16,7 @@ bl_info = {
     "category": "Development",
 }
 
-import bpy
+import bpy  # noqa: E402
 
 
 class VIEW3D_PT_AIBridgePanel(bpy.types.Panel):

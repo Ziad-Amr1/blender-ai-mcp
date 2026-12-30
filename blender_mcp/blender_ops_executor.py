@@ -323,6 +323,9 @@ def _op_boolean(bpy: Any, bmesh: Any, params: Dict[str, Any], warnings: List[str
         if nm_edges > 0:
             warnings.append(f"Boolean {label} '{ob.name}' has {nm_edges} non-manifold edges; results may be imperfect.")
 
+    if params["apply"] is False and params["remove_cutter"] is True:
+        raise ValueError("Cannot remove_cutter when apply=False; the unapplied Boolean modifier depends on the cutter.")
+
     mod_name = f"Bool_{params['operation']}_{cutter.name}"
     mod = target.modifiers.new(name=mod_name, type="BOOLEAN")
     mod.operation = params["operation"]
@@ -340,14 +343,18 @@ def _op_boolean(bpy: Any, bmesh: Any, params: Dict[str, Any], warnings: List[str
         bpy.data.objects.remove(cutter, do_unlink=True)
 
     bpy.context.view_layer.update()
+    res_verts = len(target.data.vertices)
+    res_polys = len(target.data.polygons)
+    if res_verts == 0 or res_polys == 0:
+        warnings.append(f"Boolean operation on '{target.name}' resulted in empty geometry ({res_verts} verts, {res_polys} polys).")
     return {
         "target": target.name,
         "cutter": params["cutter"],
         "operation": params["operation"],
         "applied": applied,
         "cutter_removed": params["remove_cutter"],
-        "resulting_polygons": len(target.data.polygons),
-        "resulting_vertices": len(target.data.vertices),
+        "resulting_polygons": res_polys,
+        "resulting_vertices": res_verts,
     }
 
 
@@ -542,16 +549,24 @@ def _op_parametric_component(bpy: Any, bmesh: Any, params: Dict[str, Any], warni
 
     effective_role = params["role"] or ("space_floor" if kind == "floor" and params["space_id"] else kind)
     for ob in created:
+        # Write both canonical ai_* (used by architectural_qa.py) and blender_ai_* tags
+        ob["ai_element_type"] = kind
+        ob["ai_role"] = effective_role
+        ob["ai_level"] = params["level"]
         ob["blender_ai_component"] = name
         ob["blender_ai_element"] = kind
         ob["blender_ai_role"] = effective_role
         ob["blender_ai_level"] = params["level"]
         if params["space_id"]:
+            ob["ai_space_id"] = params["space_id"]
             ob["blender_ai_space_id"] = params["space_id"]
         if params["circulation_from"]:
+            ob["ai_circulation_from"] = params["circulation_from"]
+            ob["ai_circulation_to"] = params["circulation_to"]
             ob["blender_ai_circulation_from"] = params["circulation_from"]
             ob["blender_ai_circulation_to"] = params["circulation_to"]
         if params["clear_width_m"] > 0:
+            ob["ai_clear_width_m"] = params["clear_width_m"]
             ob["blender_ai_clear_width_m"] = params["clear_width_m"]
 
     bpy.context.view_layer.update()
@@ -793,7 +808,8 @@ def _op_scene_inspect(bpy: Any, bmesh: Any, params: Dict[str, Any], warnings: Li
         if col_filter and col_filter not in [c.name for c in o.users_collection]:
             continue
         props = _custom_props(o)
-        if role_filter and str(props.get("blender_ai_role", "")).lower() != role_filter:
+        obj_role = str(props.get("blender_ai_role") or props.get("ai_role") or "").lower()
+        if role_filter and obj_role != role_filter:
             continue
         summary = _object_summary(o, detail_level)
         if isinstance(spatial_bounds, dict) and "min" in spatial_bounds and "max" in spatial_bounds:
@@ -1184,6 +1200,13 @@ def _op_snapshot_restore(bpy: Any, bmesh: Any, params: Dict[str, Any], warnings:
         o.scale = tuple(st["scale"])
         o.hide_viewport = st["hide_viewport"]
         o.hide_render = st["hide_render"]
+        parent_name = st.get("parent")
+        if parent_name is None:
+            o.parent = None
+        else:
+            p_obj = bpy.data.objects.get(parent_name)
+            if p_obj is not None:
+                o.parent = p_obj
         for k, v in st["custom_properties"].items():
             o[k] = v
         restored.append(nm)

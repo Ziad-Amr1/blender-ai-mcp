@@ -12,7 +12,8 @@
 | `blender_client.py` used `eval(res["result"])` on fallback response | High | Removed `eval()`; replaced with structured `POST /operate` and `ast.literal_eval()` with strict dict check. |
 | Modeling tools required `BLENDER_ALLOW_PYTHON_EXEC=true` | High | Implemented 30 native structured operations on `POST /operate` working with `BLENDER_ALLOW_PYTHON_EXEC=false`. |
 | Unbounded HTTP body reads, unbounded queue, permissive CORS `*`, single-threaded `HTTPServer` | Medium | Upgraded to `ThreadingHTTPServer`, `MAX_BODY_BYTES` (413), `Content-Type` validation (415), bounded `TASK_QUEUE` (503), and loopback-only default CORS. |
-| Unrestricted filesystem paths for remote file handoff | Medium | Added `ManagedFileStore` (`/files/*`) with basename validation, extension allowlist, size limit, and SHA-256 verification. |
+| Unrestricted filesystem paths for remote file handoff | Medium | Added thread-safe `ManagedFileStore` (`/files/*`) with `threading.Lock`, basename validation, symlink rejection, extension allowlist, 7 MiB aligned size limit, and SHA-256 verification. |
+| GET endpoints used blocking `TASK_QUEUE.put()` and standalone bridge lacked null guards | High | Switched all GET endpoints to non-blocking `_enqueue_or_503`, guarded standalone `FILE_STORE`/`_STRUCTURED_OPS_AVAILABLE` with HTTP 503, and validated finite `timeout` in `(0, 600]` on `/execute` & `/operate`. |
 
 ## 2. Remaining Risks & Explicit Limitations
 

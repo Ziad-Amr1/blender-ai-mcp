@@ -6,7 +6,6 @@ Verifies client request building and error handling with mock HTTP bridge respon
 
 from unittest.mock import patch, MagicMock
 import json
-import pytest
 
 from blender_mcp.blender_client import BlenderClient
 

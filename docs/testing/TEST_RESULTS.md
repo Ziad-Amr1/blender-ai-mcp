@@ -6,15 +6,11 @@
 ## 1. Automated Test Suite
 
 - **Command:** `python -m pytest -q --tb=short`
-- **Result:** **93 passed, 0 failed** in `22.50s`
+- **Result:** **96 passed, 0 failed** (verified on Windows 11 + Python 3.12.10 + Blender 5.3.0)
 - **Breakdown:**
-  - **83 pure-Python unit/contract/security/MCP tests:** 83/83 passed (operations validation, boundary NaN/Inf/enum inputs, `ManagedFileStore` SHA-256 & path traversal, safe `ast.literal_eval`, `blender-mcp doctor`, 43 MCP tool annotations, architectural planning/QA/scoring, workflow persistence, bridge security & queue draining).
-  - **6 live headless Blender 5.3 bridge tests (`tests/test_live_integration.py`):** 6/6 passed (connection, main-thread proof, lifecycle create/transform/export/delete, concurrent requests, `BLENDER_ALLOW_PYTHON_EXEC=false` refusal, auth token enforcement).
-  - **4 live headless Blender 5.3 secure-mode platform tests (`tests/test_live_platform_runtime.py`, `BLENDER_ALLOW_PYTHON_EXEC=false`):** 4/4 passed:
-    1. HTTP 403 on `/execute`, HTTP 415 on invalid `Content-Type`, HTTP 413 on oversized body.
-    2. Native primitive creation, transform, Boolean `DIFFERENCE`, semantic tagging, world-normal face classification, parametric wall, linear array, and filtered scene inspection.
-    3. Native `bmesh` `geometry.validate`, narrow-phase `BVHTree` `scene.check_collisions`, and `snapshot.create` / `snapshot.diff` / `snapshot.restore` rollback.
-    4. Native STL export, `/files/upload` + `/files/download` SHA-256 round-trip + `/files/delete`, and deterministic Cycles PNG render + `render.validate_output`.
+  - **85 pure-Python unit/contract/security/MCP tests:** 85/85 passed (including concurrent `ManagedFileStore` uploads, Boolean `apply=False, remove_cutter=True` rejection, and all 43 MCP tool annotations).
+  - **6 live headless Blender 5.3 bridge tests (`tests/test_live_integration.py`):** 6/6 passed.
+  - **5 live headless Blender 5.3 secure-mode platform tests (`tests/test_live_platform_runtime.py`, `BLENDER_ALLOW_PYTHON_EXEC=false`):** 5/5 passed (HTTP 403/413/415, native modeling/Booleans/arrays/parametric/face classification, `bmesh` QA & `BVHTree` collision & snapshot rollback, Cycles PNG render & `/files/*` SHA-256 transfer, and `ai_*` tag parity + parent-child snapshot restoration).
 
 ## 2. Static Checks & Packaging
 

@@ -30,6 +30,7 @@ import json
 import queue
 import threading
 import traceback
+import math
 import hmac
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from typing import Optional
@@ -331,11 +332,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     "total_meshes": len(bpy.data.meshes),
                 }
 
-            TASK_QUEUE.put({
+            if not self._enqueue_or_503({
                 "func": get_status_data,
                 "result_container": result_container,
                 "event": event,
-            })
+            }):
+                return
             finished = event.wait(timeout=10.0)
             if not finished or not result_container.get("success"):
                 self.send_response(504 if not finished else 500)
@@ -417,11 +419,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     "mode": getattr(bpy.context, "mode", "UNKNOWN")
                 }
 
-            TASK_QUEUE.put({
+            if not self._enqueue_or_503({
                 "func": get_inspect_data,
                 "result_container": result_container,
                 "event": event,
-            })
+            }):
+                return
             finished = event.wait(timeout=15.0)
             if not finished or not result_container.get("success"):
                 self.send_response(504 if not finished else 500)
@@ -493,7 +496,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     "read_only": True,
                 }
 
-            TASK_QUEUE.put({"func": validate_scene_data, "result_container": result_container, "event": event})
+            if not self._enqueue_or_503({"func": validate_scene_data, "result_container": result_container, "event": event}):
+                return
             finished = event.wait(timeout=20.0)
             if not finished or not result_container.get("success"):
                 self.send_response(504 if not finished else 500)
@@ -513,6 +517,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(payload).encode("utf-8"))
 
         elif self.path == "/operations":
+            if not _STRUCTURED_OPS_AVAILABLE or get_default_registry is None:
+                self._send_json(503, {"error": "Structured operations subsystem unavailable in standalone mode."})
+                return
             self._send_json(200, {
                 "operations": get_default_registry().list_operations(),
                 "structured_operations_enabled": True,
@@ -521,10 +528,16 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         elif self.path == "/files/list":
+            if FILE_STORE is None:
+                self._send_json(503, {"error": "File transfer subsystem unavailable in standalone mode."})
+                return
             self._send_json(200, {"files": FILE_STORE.list_files()})
             return
 
         elif self.path.startswith("/files/download/"):
+            if FILE_STORE is None:
+                self._send_json(503, {"error": "File transfer subsystem unavailable in standalone mode."})
+                return
             file_id = self.path[len("/files/download/"):].strip()
             try:
                 self._send_json(200, FILE_STORE.read_base64(file_id))
@@ -543,6 +556,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_unauthorized()
             return
         if self.path.startswith("/files/delete/"):
+            if FILE_STORE is None:
+                self._send_json(503, {"error": "File transfer subsystem unavailable in standalone mode."})
+                return
             file_id = self.path[len("/files/delete/"):].strip()
             deleted = FILE_STORE.delete_file(file_id)
             if not deleted:
@@ -558,6 +574,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/operate":
+            if not _STRUCTURED_OPS_AVAILABLE or execute_structured_operation is None:
+                self._send_json(503, {"error": "Structured operations subsystem unavailable in standalone mode."})
+                return
             data = self._read_json_body()
             if data is None:
                 return
@@ -569,10 +588,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 return
             try:
                 timeout = float(data.get("timeout", 60.0))
-                if timeout <= 0 or timeout > 600:
+                if not math.isfinite(timeout) or timeout <= 0 or timeout > 600:
                     raise ValueError("timeout out of range")
             except (TypeError, ValueError):
-                self._send_json(400, {"error": "'timeout' must be a number in (0, 600]."})
+                self._send_json(400, {"error": "'timeout' must be a finite number in (0, 600]."})
                 return
 
             event = threading.Event()
@@ -604,6 +623,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/files/upload":
+            if FILE_STORE is None:
+                self._send_json(503, {"error": "File transfer subsystem unavailable in standalone mode."})
+                return
             data = self._read_json_body()
             if data is None:
                 return
@@ -638,6 +660,14 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "'code' must be a string."})
                 return
 
+            try:
+                timeout = float(data.get("timeout", 60.0))
+                if not math.isfinite(timeout) or timeout <= 0 or timeout > 600:
+                    raise ValueError("timeout out of range")
+            except (TypeError, ValueError):
+                self._send_json(400, {"error": "'timeout' must be a finite number in (0, 600]."})
+                return
+
             event = threading.Event()
             result_container = {}
             if not self._enqueue_or_503({
@@ -647,7 +677,6 @@ class BridgeHandler(BaseHTTPRequestHandler):
             }):
                 return
 
-            timeout = float(data.get("timeout", 60.0))
             finished = event.wait(timeout=timeout)
             if not finished:
                 self._send_json(504, {"error": f"Execution timed out on Blender main thread after {timeout}s"})

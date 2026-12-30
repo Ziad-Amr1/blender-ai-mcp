@@ -5,8 +5,6 @@ Verifies all 43 Blender MCP tools and their ToolAnnotations metadata.
 """
 
 import asyncio
-from unittest.mock import patch
-import pytest
 
 from blender_mcp.mcp_server import mcp, blender_get_connection_status
 

@@ -14,7 +14,7 @@ Complies with Glama Tool Definition Quality Score (TDQS) guidelines:
 import os
 import sys
 import logging
-from typing import Annotated, Any, Dict, List, Optional, Tuple
+from typing import Annotated, Any, Dict, List, Optional
 from pydantic import Field
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -747,23 +747,23 @@ async def blender_export_model(
 
 
 # Register the six architectural intelligence layers after the core MCP tools.
-from .agent_tools import register_agent_tools
+from .agent_tools import register_agent_tools  # noqa: E402
 register_agent_tools(mcp, client)
 
 # Optional Sculta geometry backend (external CLI; no vendored upstream code).
-from .sculta_tools import register_sculta_tools
+from .sculta_tools import register_sculta_tools  # noqa: E402
 register_sculta_tools(mcp, client)
 
 # Blender-local capability discovery and deterministic task planning.
-from .capability_tools import register_capability_tools
+from .capability_tools import register_capability_tools  # noqa: E402
 register_capability_tools(mcp, client)
 
 # Structured architectural briefs, architectural QA, and persisted task workflow.
-from .architectural_agent_tools import register_architectural_agent_tools
+from .architectural_agent_tools import register_architectural_agent_tools  # noqa: E402
 register_architectural_agent_tools(mcp, client)
 
 # Native structured operations, geometry QA, collision, recovery, and diagnostics.
-from .platform_tools import register_platform_tools
+from .platform_tools import register_platform_tools  # noqa: E402
 register_platform_tools(mcp, client)
 
 

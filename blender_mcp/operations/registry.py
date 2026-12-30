@@ -124,13 +124,20 @@ def _validate_boolean(params: Dict[str, Any]) -> Dict[str, Any]:
     solver = str(params.get("solver", "EXACT")).upper().strip()
     if solver not in {"EXACT", "FAST"}:
         raise OperationValidationError("solver must be 'EXACT' or 'FAST'.", "INVALID_ENUM")
+    apply_flag = bool(params.get("apply", True))
+    remove_cutter = bool(params.get("remove_cutter", False))
+    if not apply_flag and remove_cutter:
+        raise OperationValidationError(
+            "remove_cutter=True requires apply=True; deleting the cutter breaks an unapplied Boolean modifier.",
+            "INVALID_PAIR",
+        )
     return {
         "target": require_non_empty_str(params, "target"),
         "cutter": require_non_empty_str(params, "cutter"),
         "operation": op,
         "solver": solver,
-        "apply": bool(params.get("apply", True)),
-        "remove_cutter": bool(params.get("remove_cutter", False)),
+        "apply": apply_flag,
+        "remove_cutter": remove_cutter,
     }
 
 

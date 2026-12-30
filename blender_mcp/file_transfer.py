@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -16,7 +17,8 @@ from typing import Any, Dict, List, Optional
 
 from .portability import get_transfer_storage_dir
 
-DEFAULT_MAX_TRANSFER_BYTES = int(os.environ.get("BLENDER_MAX_TRANSFER_BYTES", str(25 * 1024 * 1024)))
+# Default 7 MiB raw cap so Base64-encoded payloads stay within the 10 MiB HTTP body limit
+DEFAULT_MAX_TRANSFER_BYTES = int(os.environ.get("BLENDER_MAX_TRANSFER_BYTES", str(7 * 1024 * 1024)))
 ALLOWED_TRANSFER_EXTENSIONS = {
     ".stl",
     ".obj",
@@ -54,6 +56,7 @@ class ManagedFileStore:
         self.root_dir.mkdir(parents=True, exist_ok=True)
         self.max_file_bytes = max_file_bytes
         self._index: Dict[str, Dict[str, Any]] = {}
+        self._lock = threading.Lock()
 
     def _safe_filename(self, filename: str) -> str:
         if not isinstance(filename, str) or not filename.strip():
@@ -88,8 +91,8 @@ class ManagedFileStore:
             )
         file_id = f"f_{uuid.uuid4().hex[:12]}"
         target = (self.root_dir / f"{file_id}_{safe_name}").resolve()
-        if self.root_dir not in target.parents:
-            raise FileTransferError("Resolved path escaped managed transfer root.", "PATH_ESCAPE")
+        if self.root_dir not in target.parents or target.is_symlink():
+            raise FileTransferError("Resolved path escaped managed transfer root or is a symlink.", "PATH_ESCAPE")
         target.write_bytes(raw_bytes)
         meta = {
             "file_id": file_id,
@@ -99,7 +102,8 @@ class ManagedFileStore:
             "sha256": digest,
             "created_at": time.time(),
         }
-        self._index[file_id] = meta
+        with self._lock:
+            self._index[file_id] = meta
         return dict(meta)
 
     def store_base64(
@@ -115,9 +119,13 @@ class ManagedFileStore:
         return self.store_bytes(filename, raw, expected_sha256=expected_sha256)
 
     def get_metadata(self, file_id: str) -> Dict[str, Any]:
-        meta = self._index.get(file_id)
-        if meta is None or not Path(meta["path"]).is_file():
+        with self._lock:
+            meta = self._index.get(file_id)
+        if meta is None:
             raise FileTransferError(f"Managed file '{file_id}' not found.", "NOT_FOUND")
+        p = Path(meta["path"])
+        if p.is_symlink() or self.root_dir not in p.resolve().parents or not p.is_file():
+            raise FileTransferError(f"Managed file '{file_id}' is missing or outside sandbox.", "NOT_FOUND")
         return dict(meta)
 
     def read_base64(self, file_id: str) -> Dict[str, Any]:
@@ -129,18 +137,25 @@ class ManagedFileStore:
 
     def list_files(self) -> List[Dict[str, Any]]:
         out: List[Dict[str, Any]] = []
-        for fid, meta in list(self._index.items()):
-            if Path(meta["path"]).is_file():
+        with self._lock:
+            items = list(self._index.items())
+        for fid, meta in items:
+            p = Path(meta["path"])
+            if not p.is_symlink() and p.is_file():
                 out.append({k: v for k, v in meta.items() if k != "path"})
             else:
-                self._index.pop(fid, None)
+                with self._lock:
+                    self._index.pop(fid, None)
         return out
 
     def delete_file(self, file_id: str) -> bool:
-        meta = self._index.pop(file_id, None)
+        with self._lock:
+            meta = self._index.pop(file_id, None)
         if meta is None:
             return False
-        Path(meta["path"]).unlink(missing_ok=True)
+        p = Path(meta["path"])
+        if not p.is_symlink() and self.root_dir in p.resolve().parents:
+            p.unlink(missing_ok=True)
         return True
 
     def cleanup_all(self) -> int:
