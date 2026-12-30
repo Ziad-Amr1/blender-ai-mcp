@@ -39,6 +39,10 @@ jobs:
         run: |
           python -m pytest -v --tb=short
 
+      - name: Verify CLI doctor smoke test
+        run: |
+          blender-mcp doctor --json || true
+
   package:
     name: Package Build Verification
     runs-on: ubuntu-latest

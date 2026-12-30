@@ -70,102 +70,23 @@ def register_agent_tools(mcp, client):
             return {"success": False, "error": "circulation_from and circulation_to must be supplied together."}
         if not math.isfinite(float(clear_width_m)):
             return {"success": False, "error": "clear_width_m must be finite."}
-        d = [float(v) for v in dimensions]
-        loc = [float(v) for v in location]
-        code = f'''
-import bpy
-from mathutils import Vector
-kind = {json.dumps(element)}
-obj_name = {json.dumps(name)}
-w, dep, h = {json.dumps(d)}
-x, y, z = {json.dumps(loc)}
-th = {float(thickness)!r}
-n = {int(count)}
-created = []
-def cube(nm, loc, scale):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
-    ob = bpy.context.object
-    ob.name = nm
-    ob.dimensions = scale
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    created.append(ob)
-    return ob
-if kind == "wall":
-    cube(obj_name, (x+w/2, y+th/2, z+h/2), (w, th, h))
-elif kind == "floor":
-    cube(obj_name, (x+w/2, y+dep/2, z+th/2), (w, dep, th))
-elif kind == "column":
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x+w/2, y+dep/2, z+h/2))
-    ob=bpy.context.object; ob.name=obj_name; ob.dimensions=(w,dep,h)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); created.append(ob)
-elif kind == "furniture":
-    cube(obj_name, (x+w/2,y+dep/2,z+h/2),(w,dep,h))
-elif kind == "stairs":
-    tread_depth = dep / n
-    tread_h = h / n
-    for i in range(n):
-        cube(f"{{obj_name}}_Tread_{{i+1:02d}}",
-             (x+w/2, y+(i+0.5)*tread_depth, z+(i+1)*tread_h/2),
-             (w,tread_depth,(i+1)*tread_h))
-elif kind in {"beam", "roof"}:
-    size = (w, dep, th if kind == "roof" else h)
-    height = th if kind == "roof" else h
-    cube(obj_name, (x+w/2, y+dep/2, z+height/2), size)
-elif kind == "ramp":
-    verts = [
-        (x, y, z), (x, y+dep, z), (x, y+dep, z+h),
-        (x+w, y, z), (x+w, y+dep, z), (x+w, y+dep, z+h),
-    ]
-    faces = [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5), (0, 2, 1), (3, 4, 5)]
-    mesh = bpy.data.meshes.new(obj_name + "_Mesh")
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-    ob = bpy.data.objects.new(obj_name, mesh)
-    bpy.context.collection.objects.link(ob)
-    created.append(ob)
-elif kind == "facade_fins":
-    gap = w / n
-    for i in range(n):
-        cube(f"{{obj_name}}_Fin_{{i+1:02d}}",
-             (x+(i+0.5)*gap,y+th/2,z+h/2),
-             (th,th,h))
-elif kind in {"window_assembly", "door_assembly"}:
-    frame = min(th, w/4, h/4)
-    panel_depth = max(min(th*0.1, 0.04), 0.01)
-    cube(f"{{obj_name}}_Jamb_L", (x+frame/2,y+dep/2,z+h/2), (frame,dep,h))
-    cube(f"{{obj_name}}_Jamb_R", (x+w-frame/2,y+dep/2,z+h/2), (frame,dep,h))
-    cube(f"{{obj_name}}_Head", (x+w/2,y+dep/2,z+h-frame/2), (w-2*frame,dep,frame))
-    if kind == "window_assembly":
-        cube(f"{{obj_name}}_Sill", (x+w/2,y+dep/2,z+frame/2), (w-2*frame,dep,frame))
-        cube(f"{{obj_name}}_Glazing", (x+w/2,y+dep/2,z+h/2), (w-2*frame,panel_depth,h-2*frame))
-    else:
-        cube(f"{{obj_name}}_DoorLeaf", (x+w/2,y+dep/2,z+h/2), (w-2*frame,panel_depth,h-frame))
-elif kind == "railing":
-    gap = w / max(n-1, 1)
-    for i in range(n):
-        cube(f"{{obj_name}}_Baluster_{{i+1:02d}}",
-             (x+i*gap,y+dep/2,z+h/2), (th,th,h))
-    cube(f"{{obj_name}}_TopRail", (x+w/2,y+dep/2,z+h+th/2), (w,th,th))
-else:
-    raise ValueError("Unsupported architectural element.")
-semantic_role = {json.dumps(role)}
-semantic_role = semantic_role or ("space_floor" if kind == "floor" else kind)
-for ob in created:
-    ob["ai_element_type"] = kind
-    ob["ai_role"] = semantic_role
-    ob["ai_level"] = {json.dumps(level)}
-    if {json.dumps(space_id)}:
-        ob["ai_space_id"] = {json.dumps(space_id)}
-    if {json.dumps(circulation_from)} and {json.dumps(circulation_to)}:
-        ob["ai_circulation_from"] = {json.dumps(circulation_from)}
-        ob["ai_circulation_to"] = {json.dumps(circulation_to)}
-    if {float(clear_width_m)!r} > 0:
-        ob["ai_clear_width_m"] = {float(clear_width_m)!r}
-result = {{"success": True, "element": kind, "created": [o.name for o in created],
-          "count": len(created), "units": "meters",
-          "metadata": {{"space_id": {json.dumps(space_id)} or None, "level": {json.dumps(level)}, "role": semantic_role}}}}
-'''
-        return execute(code)
+        return client.operate(
+            "geometry.parametric_component",
+            {
+                "element": element,
+                "name": name,
+                "dimensions": [float(v) for v in dimensions],
+                "location": [float(v) for v in location],
+                "thickness": float(thickness),
+                "count": int(count),
+                "space_id": space_id,
+                "level": level,
+                "role": role,
+                "circulation_from": circulation_from,
+                "circulation_to": circulation_to,
+                "clear_width_m": float(clear_width_m),
+            },
+        )
 
     @mcp.tool(
         name="blender_procedural_array",
@@ -179,19 +100,20 @@ result = {{"success": True, "element": kind, "created": [o.name for o in created
     ) -> Dict[str, Any]:
         if len(offset) != 3:
             return {"success": False, "error": "offset must contain three values."}
-        code = f'''
-import bpy
-obj=bpy.data.objects.get({json.dumps(object_name)})
-if obj is None or obj.type != "MESH":
-    raise ValueError("A mesh object with the requested name is required")
-mod=obj.modifiers.new(name="AI_Procedural_Array", type="ARRAY")
-mod.count={int(count)}
-mod.use_relative_offset=True
-mod.relative_offset_displace={json.dumps([float(v) for v in offset])}
-result={{"success":True,"object":obj.name,"modifier":mod.name,"count":mod.count,
-        "relative_offset":list(mod.relative_offset_displace),"applied":False}}
-'''
-        return execute(code)
+        return client.operate(
+            "geometry.apply_modifier",
+            {
+                "name": object_name,
+                "modifier_type": "ARRAY",
+                "modifier_name": "AI_Procedural_Array",
+                "properties": {
+                    "count": int(count),
+                    "use_relative_offset": True,
+                    "relative_offset_displace": [float(v) for v in offset],
+                },
+                "apply": False,
+            },
+        )
 
     @mcp.tool(
         name="blender_geometry_nodes_array",
@@ -289,41 +211,10 @@ result={{"success":True,"object":obj.name,"modifier":mod.name,"node_group":ng.na
             return {"success":False,"error":"resolution must be [width,height] between 16 and 16384."}
         if engine not in {"BLENDER_EEVEE_NEXT","CYCLES"}:
             return {"success":False,"error":"Unsupported render engine."}
-        code=f'''
-import bpy
-from mathutils import Vector
-scene=bpy.context.scene
-scene.render.engine={json.dumps(engine)}
-scene.render.resolution_x={int(resolution[0])}
-scene.render.resolution_y={int(resolution[1])}
-scene.render.resolution_percentage=100
-points=[o.matrix_world.translation for o in scene.objects if o.type=="MESH" and o.visible_get()]
-center=sum(points,Vector((0,0,0)))/len(points) if points else Vector((0,0,0))
-radius=max((o.dimensions.length for o in scene.objects if o.type=="MESH"),default=10.0)
-cam_data=bpy.data.cameras.get("AI_Architectural_Camera") or bpy.data.cameras.new("AI_Architectural_Camera")
-cam=bpy.data.objects.get("AI_Architectural_Camera")
-if cam is None:
-    cam=bpy.data.objects.new("AI_Architectural_Camera",cam_data); scene.collection.objects.link(cam)
-cam.location=center+Vector((radius*1.8,-radius*2.4,radius*1.5))
-direction=center-cam.location
-cam.rotation_euler=direction.to_track_quat("-Z","Y").to_euler()
-cam.data.lens=50
-scene.camera=cam
-rig=[("AI_Key",(-1.5,-1.5,2.0),1200,5.0),("AI_Fill",(1.5,-1.0,1.2),650,5.0),("AI_Rim",(0.0,1.8,1.8),900,4.0)]
-created=[]
-for nm,off,power,size in rig:
-    light=bpy.data.lights.get(nm) or bpy.data.lights.new(nm,"AREA")
-    ob=bpy.data.objects.get(nm)
-    if ob is None: ob=bpy.data.objects.new(nm,light); scene.collection.objects.link(ob)
-    ob.location=center+Vector(off)*radius
-    ob.rotation_euler=(center-ob.location).to_track_quat("-Z","Y").to_euler()
-    light.energy=power; light.shape="DISK"; light.size=size
-    created.append(nm)
-result={{"success":True,"camera":cam.name,"lights":created,"render_engine":scene.render.engine,
-        "resolution":[scene.render.resolution_x,scene.render.resolution_y],
-        "note":"Starter rig; adjust exposure, world strength and light placement for the actual project."}}
-'''
-        return execute(code)
+        return client.operate(
+            "render.configure",
+            {"resolution": [int(resolution[0]), int(resolution[1])], "engine": engine},
+        )
 
     @mcp.tool(
         name="blender_validate_scene",

@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "blender-ai-mcp"
-version = "1.1.1"
+version = "1.2.0"
 description = "AI Model Context Protocol (MCP) server and live bidirectional bridge for Blender 3D automation"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -50,7 +50,7 @@ Repository = "https://github.com/Ziad-Amr1/blender-ai-mcp.git"
 Issues = "https://github.com/Ziad-Amr1/blender-ai-mcp/issues"
 
 [project.scripts]
-blender-mcp = "blender_mcp.mcp_server:main"
+blender-mcp = "blender_mcp.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

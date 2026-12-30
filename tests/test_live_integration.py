@@ -24,11 +24,12 @@ import pytest
 import requests
 
 from blender_mcp.blender_client import BlenderClient
+from blender_mcp.portability import discover_blender
 
-# Locate Blender executable
-DEFAULT_BLENDER_PATH = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
-BLENDER_PATH = os.environ.get("BLENDER_EXE", shutil.which("blender") or DEFAULT_BLENDER_PATH)
-BLENDER_AVAILABLE = os.path.isfile(BLENDER_PATH)
+# Locate Blender executable cross-platform (no hardcoded user paths)
+_DISCOVERED = discover_blender()
+BLENDER_PATH = os.environ.get("BLENDER_EXE") or _DISCOVERED.get("path") or ""
+BLENDER_AVAILABLE = bool(BLENDER_PATH and os.path.isfile(BLENDER_PATH))
 
 TEST_BRIDGE_PORT = 9899
 TEST_BRIDGE_URL = f"http://127.0.0.1:{TEST_BRIDGE_PORT}"
@@ -49,6 +50,8 @@ os.environ['BLENDER_BRIDGE_PORT'] = '{TEST_BRIDGE_PORT}'
 os.environ['BLENDER_BRIDGE_HOST'] = '127.0.0.1'
 os.environ['BLENDER_ALLOW_PYTHON_EXEC'] = 'true'
 
+import sys, os, time
+sys.path.insert(0, r'{repo_root}')
 with open(r'{bridge_script}', 'r', encoding='utf-8') as f:
     exec(f.read(), globals())
 
@@ -232,6 +235,8 @@ import sys, os, time
 os.environ['BLENDER_BRIDGE_PORT'] = '{port}'
 os.environ['BLENDER_BRIDGE_HOST'] = '127.0.0.1'
 
+import sys, os, time
+sys.path.insert(0, r'{repo_root}')
 with open(r'{bridge_script}', 'r', encoding='utf-8') as f:
     exec(f.read(), globals())
 
@@ -315,6 +320,8 @@ os.environ['BLENDER_BRIDGE_HOST'] = '127.0.0.1'
 os.environ['BLENDER_BRIDGE_AUTH_TOKEN'] = '{token}'
 os.environ['BLENDER_ALLOW_PYTHON_EXEC'] = 'true'
 
+import sys, os, time
+sys.path.insert(0, r'{repo_root}')
 with open(r'{bridge_script}', 'r', encoding='utf-8') as f:
     exec(f.read(), globals())
 

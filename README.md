@@ -39,14 +39,21 @@ An AI Model Context Protocol (MCP) server and bidirectional live bridge for **Bl
 
 ## Features
 
-- **Thread-Safe Live Bridge**: Executes all `bpy` and `bmesh` commands exclusively on Blender's main thread via `bpy.app.timers` to eliminate UI locks and crashes.
-- **Full Scene Inspection**: Retrieve detailed object hierarchies, types, locations, bounding boxes, mesh polygon counts, and active camera settings.
-- **Arbitrary Python Automation**: Execute complex Blender Python scripts dynamically, with captured stdout, stderr, and returned dictionary results.
-- **Parametric 3D Modeling**: Create primitive meshes (cubes, cylinders, UV spheres, icospheres, cones, planes), apply translations, rotations, scaling, and configure modifiers.
-- **Lighting & Camera Setup**: Create and position cameras aimed at 3D targets, configure focal lengths, and set up scene illumination.
-- **PBR Material Creation**: Generate and configure Principled BSDF materials with base color, metallic, roughness, and transmission.
-- **Viewport Rendering**: Capture high-resolution viewport or Cycles/Eevee render frames and return image file paths directly to the AI model.
-- **Maintained Integration Mode**: Run the hardened package bridge from Blender's Text Editor. The companion add-on is guidance-only and does not expose an HTTP server.
+- **Structured Operations Engine (`POST /operate`, 30 native operations)**: All standard modeling, transforms, modifiers, Booleans, procedural arrays, parametric components, semantic tagging, face classification, filtered scene inspection, `bmesh` geometry QA, `BVHTree` collision checking, scoped snapshots/recovery, deterministic rendering, and asset import/export work **natively with `BLENDER_ALLOW_PYTHON_EXEC=false`**.
+- **Hardened Thread-Safe Live Bridge**: `ThreadingHTTPServer` with constant-time token verification (`hmac.compare_digest`), body-size limits (`413`), `Content-Type` enforcement (`415`), bounded task queue (`503`), loopback-only default CORS, and strict main-thread `bpy`/`bmesh` dispatch via `bpy.app.timers`.
+- **43 Annotated MCP Tools**: Full FastMCP tool schemas covering general-purpose 3D modeling, geometry QA, collision checks, snapshots/recovery, scene intelligence, optional architectural workflow planning, and opt-in Python scripting.
+- **Cross-Platform Portability & Diagnostics**: Zero hardcoded user paths, SHA-256-verified managed file transfer (`/files/*`), and `blender-mcp doctor` (`blender-mcp doctor --json`) for environment and bridge diagnostics.
+- **Safe Companion Add-on**: Legacy unauthenticated add-on HTTP server is disabled; `blender_addon.py` provides safe setup guidance only.
+
+### Architecture & Engineering Docs
+- [Evolution Blueprint](docs/architecture/EVOLUTION_BLUEPRINT.md) · [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) · [ADRs](docs/architecture/ARCHITECTURAL_DECISIONS.md)
+- [Security Review](docs/security/SECURITY_REVIEW.md) · [Platform Compatibility](docs/testing/PLATFORM_COMPATIBILITY.md) · [Final Engineering Report](docs/FINAL_ENGINEERING_REPORT.md)
+
+### Diagnostics CLI
+```bash
+blender-mcp doctor
+blender-mcp doctor --json
+```
 
 ---
 

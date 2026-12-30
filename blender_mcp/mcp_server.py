@@ -762,6 +762,10 @@ register_capability_tools(mcp, client)
 from .architectural_agent_tools import register_architectural_agent_tools
 register_architectural_agent_tools(mcp, client)
 
+# Native structured operations, geometry QA, collision, recovery, and diagnostics.
+from .platform_tools import register_platform_tools
+register_platform_tools(mcp, client)
+
 
 def main():
     """CLI entry point for running the Blender MCP stdio server."""

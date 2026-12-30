@@ -11,6 +11,16 @@ import json
 from dataclasses import asdict, dataclass, replace
 from typing import Any
 
+VALID_WORKFLOW_STATUSES = (
+    "planned",
+    "ready",
+    "running",
+    "completed",
+    "failed",
+    "blocked",
+    "cancelled",
+)
+
 
 @dataclass(frozen=True)
 class TaskCheckpoint:
